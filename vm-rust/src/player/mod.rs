@@ -44,6 +44,7 @@ pub mod text_entry_members;
 pub mod score;
 pub mod script;
 pub mod script_ref;
+pub mod speech;
 pub mod sprite;
 pub mod stage;
 pub mod timeout;
