@@ -287,6 +287,9 @@ pub struct Scope {
     pub locals_assigned: Vec<bool>,
     pub loop_return_indices: Vec<usize>,
     pub return_value: DatumRef,
+    /// Set when the handler ran `return <value>` (the `return` builtin with an
+    /// argument), so `new()` can tell `return void()` from falling off the end.
+    pub explicit_return: bool,
     pub stack: OperandStack,
     pub passed: bool,
     /// Set by the `pass` command: "The pass command branches to the next
@@ -303,6 +306,7 @@ pub struct Scope {
 
 pub struct ScopeResult {
     pub return_value: DatumRef,
+    pub explicit_return: bool,
     pub passed: bool,
 }
 
@@ -348,6 +352,7 @@ impl Scope {
             locals_assigned: Vec::new(),
             loop_return_indices: vec![],
             return_value: DatumRef::Void,
+            explicit_return: false,
             stack: OperandStack::new(),
             passed: false,
             stop_requested: false,
@@ -423,6 +428,7 @@ impl Scope {
         self.locals_assigned.clear();
         self.loop_return_indices.clear();
         self.return_value = DatumRef::Void;
+        self.explicit_return = false;
         self.stack.clear();
         self.passed = false;
         self.stop_requested = false;

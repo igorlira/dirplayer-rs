@@ -4567,7 +4567,7 @@ fn setup_handler_frame(
         virtual_scripts::VirtualScriptRegistry::try_call_handler(player, &script_member_ref, receiver.as_ref(), handler_name, arg_list)
     });
     match virtual_result {
-        Ok(Some(return_value)) => return Ok(FrameSetup::Early(ScopeResult { return_value, passed: false })),
+        Ok(Some(return_value)) => return Ok(FrameSetup::Early(ScopeResult { return_value, passed: false, explicit_return: false })),
         Ok(None) => {}
         Err(e) => return Err(e),
     }
@@ -4577,7 +4577,7 @@ fn setup_handler_frame(
         &script_member_ref, handler_name.as_str(), arg_list, receiver.is_some(),
     ) {
         match js_result {
-            Ok(return_value) => return Ok(FrameSetup::Early(ScopeResult { return_value, passed: false })),
+            Ok(return_value) => return Ok(FrameSetup::Early(ScopeResult { return_value, passed: false, explicit_return: false })),
             Err(msg) => return Err(ScriptError::new(format!("JS handler {} threw: {}", handler_name, msg))),
         }
     }
@@ -5230,6 +5230,7 @@ pub async fn player_call_script_handler_raw_args(
                     ScopeResult {
                         passed: scope.passed,
                         return_value: scope.return_value.clone(),
+                        explicit_return: scope.explicit_return,
                     }
                 };
                 player.pop_scope();
@@ -7421,7 +7422,9 @@ async fn player_ext_call<'a>(
         "return" => {
             let return_value = if let Some(return_value) = args.first() {
                 reserve_player_mut(|player| {
-                    player.scopes.get_mut(scope_ref).unwrap().return_value = return_value.clone();
+                    let scope = player.scopes.get_mut(scope_ref).unwrap();
+                    scope.return_value = return_value.clone();
+                    scope.explicit_return = true;
                 });
                 return_value.clone()
             } else {
