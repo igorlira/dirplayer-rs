@@ -1701,6 +1701,15 @@ impl WebGL2Renderer {
                 /// displayComputer uses -2). Already factored into
                 /// `measure_text_wrapped`.
                 char_spacing: i32,
+                /// Border + margin of a field: Director draws a field's text area inset by both (the sprite is the
+                /// text box plus that chrome). 0 for text and font members.
+                text_inset: i32,
+                /// Draw the glyphs without smoothing (1-bit coverage), as Director does for fields and for text
+                /// members below their `antiAliasThreshold` (14 pt unless authored) or with `antiAlias` off.
+                aliased: bool,
+                /// A field: drawn like the Mac's TextEdit, which erases each line's box before drawing the line, so
+                /// a line taller than the line step loses the part that hangs into the next line.
+                is_field: bool,
             },
             FilmLoop {
                 initial_rect: IntRect,
@@ -2192,6 +2201,9 @@ impl WebGL2Renderer {
                         par_infos: Vec::new(),
                         par_runs: Vec::new(),
                         char_spacing: 0,
+                        text_inset: 0,
+                        aliased: false,
+                        is_field: false,
                     }
                 }
                 CastMemberType::Text(text_member) => {
@@ -2839,6 +2851,12 @@ impl WebGL2Renderer {
                         par_infos: text_member.par_infos.clone(),
                         par_runs: text_member.par_runs.clone(),
                         char_spacing: text_member.char_spacing,
+                        text_inset: 0,
+                        is_field: false,
+                        aliased: {
+                            let threshold = text_member.info.as_ref().map(|i| i.anti_alias_threshold).filter(|&t| t > 0).unwrap_or(14);
+                            !text_member.anti_alias || (text_member.font_size as u32) < threshold
+                        },
                     }
                 }
                 CastMemberType::Field(field_member) => {
@@ -3218,6 +3236,10 @@ impl WebGL2Renderer {
                         par_infos: Vec::new(),
                         par_runs: Vec::new(),
                         char_spacing: 0,
+                        text_inset: (field_member.border + field_member.margin) as i32,
+                        // fields are drawn by the system text engine, never smoothed in Director
+                        aliased: true,
+                        is_field: true,
                     }
                 }
                 CastMemberType::Button(button_member) => {
@@ -3660,6 +3682,9 @@ impl WebGL2Renderer {
                 ref par_infos,
                 ref par_runs,
                 char_spacing,
+                text_inset,
+                aliased,
+                is_field,
             } => {
                 if text.contains('\t') || !tab_stops.is_empty() {
                     warn!(
@@ -3725,6 +3750,9 @@ impl WebGL2Renderer {
                         par_infos.as_slice(),
                         par_runs.as_slice(),
                         char_spacing,
+                        text_inset,
+                        aliased,
+                        is_field,
                     ) {
                         Some((tex, _actual_w, actual_h)) => {
                             // Update sprite_rect to match actual rendered dimensions.
@@ -5898,7 +5926,18 @@ impl WebGL2Renderer {
         par_infos_for_native: &[crate::director::chunks::xmedia_styled_text::ParInfo],
         par_runs_for_native: &[crate::director::chunks::xmedia_styled_text::ParRun],
         char_spacing: i32,
+        text_inset: i32,
+        aliased: bool,
+        is_field: bool,
     ) -> Option<(web_sys::WebGlTexture, u32, u32)> {
+        // Unsmoothed text takes its glyphs from 1-bit atlases for the whole of this call (every return path).
+        struct OneBitGuard(bool);
+        impl Drop for OneBitGuard {
+            fn drop(&mut self) {
+                crate::director::chunks::pfr1::rasterizer::set_one_bit(self.0);
+            }
+        }
+        let _one_bit = OneBitGuard(crate::director::chunks::pfr1::rasterizer::set_one_bit(aliased));
         // Whether to keep the bitmap at the authored height (no shrink-to-
         // content, no fill-scaling). True when the sprite carries a skew or
         // rotation; the texture must match the authored sprite_rect 1:1 so
@@ -6138,7 +6177,12 @@ impl WebGL2Renderer {
                 // is no longer needed.
                 render_height = measured_h;
             }
-            let natural_lh = if font.font_size > 0 {
+            // The member's requested size, not the loaded font's: when the font isn't embedded (a Mac
+            // system font like Geneva) `font` is the System bitmap fallback, whose size says nothing about
+            // the authored stride (Moodstats' Geneva-10 dropdowns use fixedLineSpace 25).
+            let natural_lh = if font_size > 0 {
+                font_size as u32
+            } else if font.font_size > 0 {
                 font.font_size as u32
             } else {
                 font.char_height as u32
@@ -6162,7 +6206,7 @@ impl WebGL2Renderer {
         // the parser source rather than via runtime override.
 
         // Compute alignment offset for bitmap font rendering (native text handles alignment internally).
-        let mut bitmap_start_x = 0i32;
+        let mut bitmap_start_x = text_inset;
         if styled_spans.is_none() && !word_wrap {
             let (line_width, _) = if is_pfr_font {
                 measure_text(text, &font, Some(font.char_height), 0, top_spacing, bottom_spacing)
@@ -6334,12 +6378,12 @@ impl WebGL2Renderer {
             if let Err(e) = FontMemberHandlers::render_native_text_to_bitmap_with_caret(
                 &mut text_bitmap,
                 spans,
-                0,  // loc_h - render at origin
-                top_spacing as i32,  // loc_v
+                text_inset,  // loc_h: origin, or a field's border + margin
+                top_spacing as i32 + text_inset,  // loc_v
                 width as i32,
                 height as i32,
                 text_alignment,
-                wrap_width as i32,
+                (wrap_width as i32 - 2 * text_inset).max(1),
                 word_wrap,
                 None, // Color is in the spans
                 render_line_spacing,
@@ -6408,7 +6452,7 @@ impl WebGL2Renderer {
             let mut y = match pfr_cap_top {
                 Some(_) => top_spacing as i32 - member_top_spacing as i32,
                 None => top_spacing as i32,
-            };
+            } + text_inset;
             // Track max y of any glyph extent (including descender) across
             // both styled-multi and PFR-simple paths. Used to extend
             // `content_height_actual` so the texture trim doesn't clip
@@ -7378,12 +7422,28 @@ impl WebGL2Renderer {
                     // glyphs are only ~16 px tall: Director draws the "1"
                     // ~5 px below the cell top, so the visible text rows
                     // sit "inside" each row rather than crowding the top.
+                    // The glyph cell includes the descender: measure the leading against the cell, not just the point
+                    // size, or a line exactly as tall as the cell (Moodstats' Geneva 10: 13 px line, 13 px cells) is
+                    // pushed down by 3 px and a one-line box cuts g/y/p off.
                     let glyph_cell_h = if font.font_size > 0 {
-                        font.font_size as i32
+                        (font.font_size as i32).max(font.char_height as i32)
                     } else {
                         font.char_height as i32
                     };
                     let leading_top = (effective_lh - glyph_cell_h).max(0);
+                    if is_field {
+                        // TextEdit erases the line's box first: the line above stops at this line's top. A dropdown
+                        // (Moodstats: 10 px items in 13 px Geneva) scrolled to an item showed the bottom of the item
+                        // above it otherwise.
+                        let w = render_width as usize;
+                        let top = y.max(0) as usize;
+                        let bot = ((y + effective_lh + bottom_spacing as i32).max(0) as usize).min(render_height as usize);
+                        if top < bot {
+                            let a = (top * w * 4).min(text_bitmap.data.len());
+                            let b = (bot * w * 4).min(text_bitmap.data.len());
+                            text_bitmap.data[a..b].fill(0);
+                        }
+                    }
                     render_line(line, y + leading_top, &mut text_bitmap);
                     // Track the max glyph extent (including descender). The
                     // PFR atlas's `font.char_height` includes ascender +
@@ -7452,6 +7512,27 @@ impl WebGL2Renderer {
         // Studios' `nav_vego_search_field` v-ego search box uses ink 0 Copy and
         // needs its white bg drawn — preserved here.
         let has_bg_fill = ink == 0;
+
+        // Unsmoothed text: every glyph pixel is either ink or background (see `aliased`).
+        // Embedded (PFR) glyphs already come 1-bit from their atlas; this cuts browser-drawn text (fonts the movie
+        // doesn't embed). Its coverage is smoothed, and a stem between two pixels covers each about half: a cut
+        // at half drops it, 96 of 255 keeps it without bolding the rest (compared 64/96/128 on Geneva 10).
+        const ALIAS_CUT: u8 = 96;
+        if aliased {
+            for px in text_bitmap.data.chunks_exact_mut(4) {
+                px[3] = if px[3] >= ALIAS_CUT { 255 } else { 0 };
+            }
+        }
+
+        // A field's text is clipped to the box inside its border and margin. A scrolled field (a Moodstats
+        // dropdown showing its chosen line) otherwise shows the bottom of the line above in that band.
+        // Unscrolled text starts below the band, so only scrolled or overflowing ink is removed.
+        if text_inset > 0 {
+            let w = render_width as usize;
+            let band = (text_inset as usize).min(render_height as usize);
+            let end = (w * band * 4).min(text_bitmap.data.len());
+            text_bitmap.data[..end].fill(0);
+        }
 
         // After drawing text, handle background pixels.
         // The bitmap was pre-filled with alpha=0 (transparent).

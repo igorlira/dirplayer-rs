@@ -1538,7 +1538,7 @@ impl TypeHandlers {
 
     pub fn date(args: &Vec<DatumRef>) -> Result<DatumRef, ScriptError> {
         reserve_player_mut(|player| {
-            let date_id = player.allocator.get_free_script_instance_id();
+            let date_id = player.new_date_id();
             let date_obj = if args.len() >= 3 {
                 let year = player.get_datum(&args[0]).int_value()?;
                 let month = player.get_datum(&args[1]).int_value()?;
@@ -1551,6 +1551,31 @@ impl TypeHandlers {
                 js_date.set_minutes(0);
                 js_date.set_seconds(0);
                 js_date.set_milliseconds(0);
+                DateObject::from_timestamp(date_id, js_date.get_time() as i64)
+            } else if let Some((year, month, day)) = args.first().and_then(|a| {
+                // date(yyyymmdd): Director takes the ISO-style number, or the same digits as a string
+                // (Moodstats keys each day "20021219" and does date(stats.getPropAt(i))). Anything else
+                // keeps the old behaviour (today).
+                let digits = match player.get_datum(a) {
+                    Datum::Int(n) => n.to_string(),
+                    Datum::Float(f) => (*f as i64).to_string(),
+                    Datum::String(s) => s.trim().to_string(),
+                    _ => return None,
+                };
+                if digits.len() != 8 || !digits.chars().all(|c| c.is_ascii_digit()) { return None; }
+                let n: u32 = digits.parse().ok()?;
+                let (y, m, d) = (n / 10000, (n / 100) % 100, n % 100);
+                if (1..=12).contains(&m) && (1..=31).contains(&d) { Some((y, m, d)) } else { None }
+            }) {
+                let js_date = js_sys::Date::new_0();
+                js_date.set_hours(0);
+                js_date.set_minutes(0);
+                js_date.set_seconds(0);
+                js_date.set_milliseconds(0);
+                js_date.set_date(1);
+                js_date.set_full_year(year);
+                js_date.set_month(month - 1);
+                js_date.set_date(day);
                 DateObject::from_timestamp(date_id, js_date.get_time() as i64)
             } else {
                 DateObject::new(date_id)
@@ -2282,7 +2307,7 @@ impl TypeHandlers {
                 Ok(player.alloc_datum(Datum::XmlRef(xml_id)))
             }),
             "date" => reserve_player_mut(|player| {
-                let date_id = player.allocator.get_free_script_instance_id();
+                let date_id = player.new_date_id();
                 let date_obj = if args.len() >= 4 {
                     // date(year, month, day)
                     let year = player.get_datum(&args[1]).int_value()?;

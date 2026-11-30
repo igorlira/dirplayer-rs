@@ -491,6 +491,7 @@ impl VectorShapeMemberHandlers {
             let mut verts: Vec<crate::director::enums::VectorShapeVertex> =
                 Vec::with_capacity(items.len());
             let mut new_curve_count = 0usize;
+            let mut curve_starts: Vec<usize> = Vec::new();
             for item_ref in &items {
                 let entry = player.get_datum(item_ref);
                 // A `[#newCurve]` marker is a linear list holding the symbol
@@ -502,6 +503,9 @@ impl VectorShapeMemberHandlers {
                     });
                     if is_new_curve {
                         new_curve_count += 1;
+                        if !verts.is_empty() && curve_starts.last() != Some(&verts.len()) {
+                            curve_starts.push(verts.len());
+                        }
                         continue;
                     }
                 }
@@ -519,6 +523,9 @@ impl VectorShapeMemberHandlers {
                 });
                 if is_new_curve {
                     new_curve_count += 1;
+                    if !verts.is_empty() && curve_starts.last() != Some(&verts.len()) {
+                        curve_starts.push(verts.len());
+                    }
                     continue;
                 }
                 let mut v = crate::director::enums::VectorShapeVertex {
@@ -544,6 +551,7 @@ impl VectorShapeMemberHandlers {
                 }
                 verts.push(v);
             }
+            let verts_len = verts.len();
             let cast_member = player
                 .movie
                 .cast_manager
@@ -553,6 +561,9 @@ impl VectorShapeMemberHandlers {
                 CastMemberType::VectorShape(vs) => {
                     vs.vertices = verts;
                     vs.new_curve_count = new_curve_count;
+                    curve_starts.retain(|&i| i < verts_len);
+                    vs.curve_starts = curve_starts;
+                    vs.vertices_from_lingo = true;
                     vs.recompute_bbox();
                     return Ok(());
                 }

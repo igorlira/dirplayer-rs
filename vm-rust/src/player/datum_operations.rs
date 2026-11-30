@@ -33,7 +33,7 @@ fn shift_date_by_days(
         .ok_or_else(|| ScriptError::new(format!("Date object {} not found", src_date_id)))?
         .timestamp_ms;
     let new_ms = src_ms + days_delta * 24 * 60 * 60 * 1000;
-    let new_id = player.allocator.get_free_script_instance_id();
+    let new_id = player.new_date_id();
     let new_obj = crate::player::handlers::datum_handlers::date::DateObject::from_timestamp(
         new_id, new_ms,
     );

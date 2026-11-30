@@ -627,11 +627,15 @@ pub async fn run_player_command(command: PlayerVMCommand) -> Result<DatumRef, Sc
                 player.is_double_click = is_double_click;
                 player.last_mouse_down_time = click_now;
 
-                // "the clickOn" should return the topmost sprite at the click point
-                // regardless of whether it has a script — use unscripted lookup.
-                let any_sprite = get_sprite_at(player, x, y, false);
+                // "the clickOn": "the last active sprite clicked by the user. An active sprite
+                // is a sprite that has a sprite or cast member script associated with it"
+                // (Director Lingo Dictionary) — so a script-less overlay drawn on top doesn't
+                // take it (Moodstats' dropdown_markers bitmap lies over all its dropdown lists,
+                // which close themselves when `the clickOn <> spriteNum`). Keyboard focus and
+                // dragging below still use the topmost sprite.
+                player.click_on_sprite = get_sprite_at(player, x, y, true).map_or(0, |n| n as i16);
+                let any_sprite = super::score::get_clickable_sprite_at(player, x, y);
                 if let Some(sprite_number) = any_sprite {
-                    player.click_on_sprite = sprite_number as i16;
                     // Capture drag offset for moveable sprites (so sprite doesn't jump to cursor)
                     if let Some(sprite) = player.movie.score.get_sprite(sprite_number as i16) {
                         if sprite.moveable {

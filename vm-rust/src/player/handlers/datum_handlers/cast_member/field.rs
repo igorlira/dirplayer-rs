@@ -287,6 +287,17 @@ impl FieldMemberHandlers {
                     } else {
                         None
                     };
+                    // A font the movie doesn't embed (a Mac system font like Geneva) is drawn by
+                    // the browser (Canvas2D), so measure it the same way; the System bitmap
+                    // fallback's 25px cells would disagree with the drawn ~font-size lines.
+                    // Same rule as the renderer: only embedded (PFR) fonts draw from a bitmap atlas.
+                    let drawn_natively = font.as_ref().map_or(true, |f| f.char_widths.is_none());
+                    if drawn_natively && !font_name.is_empty() && font_name != "System" {
+                        let (_w, h) = crate::player::handlers::datum_handlers::cast_member::font::FontMemberHandlers::measure_text_native_styled(
+                            "Wg", &font_name, field.font_size.max(1), None, false, 0, 0, 0, 0,
+                        );
+                        return Ok(Datum::Int(h as i32));
+                    }
                     let font = if let Some(f) = font {
                         f
                     } else {
@@ -294,6 +305,13 @@ impl FieldMemberHandlers {
                             ScriptError::new("System font not available".to_string())
                         })?
                     };
+                    // An embedded (PFR) font is drawn one line per requested point size
+                    // (render_text_to_texture's default stride), so that is its lineHeight;
+                    // the atlas cell can be far taller (Moodstats' "Geneva *": 25 px at 10 pt).
+                    if font.char_widths.is_some() && field.font_size > 0 {
+                        // (top_spacing is the saved scroll position for fields, not line leading)
+                        return Ok(Datum::Int(field.font_size as i32));
+                    }
                     // Measure a single line (tall ascender + descender) at the
                     // natural line height (fixed_line_space = 0).
                     let (_w, h) = measure_text("Wg", &font, None, 0, top_spacing, 0);
@@ -415,6 +433,11 @@ impl FieldMemberHandlers {
                 let word_wrap = field.word_wrap;
                 let fore_color = field.fore_color.clone().unwrap_or(ColorRef::PaletteIndex(255));
                 let field_width = field.width;
+                let lingo_box = if field.box_set_by_lingo && field.box_type != crate::player::symbols::builtin::BuiltInSymbol::Adjust && field.height > 0 {
+                    Some(field.height)
+                } else {
+                    None
+                };
 
                 // Try to get custom font, fall back to system font
                 let font = if !font_name.is_empty() {
@@ -429,6 +452,8 @@ impl FieldMemberHandlers {
                     None
                 };
 
+                let native_font = font.as_ref().map_or(true, |f| f.char_widths.is_none())
+                    && !font_name.is_empty() && font_name != "System";
                 let font = if let Some(f) = font {
                     f
                 } else {
@@ -448,13 +473,27 @@ impl FieldMemberHandlers {
                 // instead of field.width) and a too-short height (line
                 // count of unwrapped vs wrapped). `pageHeight` already does
                 // the wrap-aware path.
-                let (measured_w, measured_h) = if word_wrap && field_width > 0 {
+                // A field's `top_spacing` holds its saved scroll position (FieldInfo scroll), which
+                // `measure_text` would add to EVERY line; the member's rect doesn't depend on scrolling.
+                // (Moodstats' "age" list, scrolled 52 px when saved, measured 8 × 62 px and opened as a
+                // stage-high scrolling list.)
+                let measure_top = 0i16;
+                let _ = top_spacing;
+                let (measured_w, measured_h) = if native_font {
+                    // Drawn by the browser (see lineHeight above): measure the same way.
+                    crate::player::handlers::datum_handlers::cast_member::font::FontMemberHandlers::measure_text_native_styled(
+                        &text_clone, &font_name, font_size.unwrap_or(12).max(1), None,
+                        word_wrap && field_width > 0, field_width as i32, measure_top, 0, fixed_line_space,
+                    )
+                } else if word_wrap && field_width > 0 {
                     measure_text_wrapped(
                         &text_clone, &font, field_width, true,
-                        fixed_line_space, top_spacing, 0, 0,
+                        fixed_line_space, measure_top, 0, 0,
                     )
                 } else {
-                    measure_text(&text_clone, &font, None, fixed_line_space, top_spacing, 0)
+                    // PFR fonts are drawn one line per point size (see lineHeight).
+                    let drawn_stride = if font.char_widths.is_some() && fixed_line_space == 0 { font_size.filter(|s| *s > 0) } else { None };
+                    measure_text(&text_clone, &font, drawn_stride, fixed_line_space, measure_top, 0)
                 };
                 let width = if field_width > 0 {
                     // Clamp to authored field.width when set — a wrapped
@@ -464,7 +503,9 @@ impl FieldMemberHandlers {
                 } else {
                     measured_w
                 };
-                let height = if fixed_line_space > 0 {
+                let height = if let Some(h) = lingo_box {
+                    h
+                } else if fixed_line_space > 0 {
                     fixed_line_space.max(measured_h)
                 } else {
                     measured_h
@@ -660,6 +701,7 @@ impl FieldMemberHandlers {
                         // bottom of a 55-px cell — only line 1 fit in the
                         // texture and showed at the bottom of the field).
                         field_data.height = h;
+                        field_data.box_set_by_lingo = true;
                     }
                     // Keep rect_* in sync so callers like
                     // get_concrete_sprite_rect (which uses these for
@@ -714,6 +756,7 @@ impl FieldMemberHandlers {
                     // renderer place each glyph at the bottom of a tall
                     // cell. See `rect` setter above for the same bug fix.
                     field.height = h;
+                    field.box_set_by_lingo = h > 0;
                     field.rect_bottom = field.rect_top.saturating_add(h as i16);
                     Ok(())
                 },

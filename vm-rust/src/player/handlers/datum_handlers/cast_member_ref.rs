@@ -518,13 +518,11 @@ impl CastMemberRefHandlers {
             // preload/unload/stop/play/pause/rewind are no-ops for all member types in a web player.
             // preLoadBuffer is a SWA (Shockwave Audio) member method that preloads the audio
             // buffer; we decode on demand so it's a no-op too.
-            if matches!(
-                handler_name,
-                "preload" | "preLoad"
-                    | "preloadBuffer" | "preLoadBuffer"
-                    | "unload" | "unLoad"
-                    | "stop" | "play" | "pause" | "rewind"
-            ) {
+            // Lingo names are case-insensitive: Moodstats calls `PreLoadBuffer()`.
+            if ["preload", "preloadbuffer", "unload", "stop", "play", "pause", "rewind"]
+                .iter()
+                .any(|n| handler_name.eq_ignore_ascii_case(n))
+            {
                 return Ok(DatumRef::Void);
             }
             match &cast_member.member_type {

@@ -152,7 +152,17 @@ pub fn parse_pfr1_font_with_target(data: &[u8], target_em_px: i32) -> Result<Pfr
         for i in 0..total_chars {
             let char_record = font.physical_font.char_records[i].clone();
             let char_code = char_record.char_code;
-            let char_byte = char_code as u8;
+            // Atlas slots are Win-1252 bytes (text is looked up with io::encoding::glyph_byte_for). A PFR
+            // stores Unicode codes, so “ ” … € (≥ 0x100) go to their Win-1252 slot instead of being truncated
+            // into a control slot (U+201C → 0x1C), which drew curly quotes as blanks (Moodstats' "Geneva *").
+            let char_byte = if char_code < 0x100 {
+                char_code as u8
+            } else {
+                match std::char::from_u32(char_code).and_then(crate::io::encoding::char_to_win1252_byte) {
+                    Some(b) => b,
+                    None => continue,
+                }
+            };
 
             let start = char_record.gps_offset as usize;
             let size = char_record.gps_size as usize;
@@ -169,7 +179,7 @@ pub fn parse_pfr1_font_with_target(data: &[u8], target_em_px: i32) -> Result<Pfr
                 let mut glyph = OutlineGlyph::new();
                 glyph.char_code = char_code;
                 glyph.set_width = char_record.set_width as f32;
-                if char_code <= 0xFF {
+                if char_code <= 0xFF || !font.glyphs.contains_key(&char_byte) {
                     font.glyphs.insert(char_byte, glyph);
                     parsed_count += 1;
                 }
@@ -238,7 +248,7 @@ pub fn parse_pfr1_font_with_target(data: &[u8], target_em_px: i32) -> Result<Pfr
                         }
                         // Fall through to outline parsing below
                     } else {
-                        if char_code <= 0xFF {
+                        if char_code <= 0xFF || !font.bitmap_glyphs.contains_key(&char_byte) {
                             font.bitmap_glyphs.insert(char_byte, bmp.clone());
                             bitmap_count += 1;
                         }
@@ -329,7 +339,7 @@ pub fn parse_pfr1_font_with_target(data: &[u8], target_em_px: i32) -> Result<Pfr
                         ));
                     }
                 }
-                if char_code <= 0xFF {
+                if char_code <= 0xFF || !font.glyphs.contains_key(&char_byte) {
                     font.glyphs.insert(char_byte, outline_glyph);
                     parsed_count += 1;
                 }

@@ -16,6 +16,22 @@ use super::log;
 /// other code change.
 pub const PFR_EDGE_BOOST: bool = false;
 
+thread_local! {
+    static ONE_BIT: std::cell::Cell<bool> = std::cell::Cell::new(false);
+}
+
+/// Rasterize outline glyphs 1-bit (pixel centres, no coverage), as Director draws text it doesn't smooth:
+/// fields, and text members below their `antiAliasThreshold`. Thresholding smoothed coverage instead drops
+/// thin stems that fall between two pixels. The text renderer sets this around its font lookup; the font
+/// cache keeps these atlases apart (`_1b` keys).
+pub fn set_one_bit(on: bool) -> bool {
+    ONE_BIT.with(|c| c.replace(on))
+}
+
+pub fn one_bit() -> bool {
+    ONE_BIT.with(|c| c.get())
+}
+
 /// Rasterize a single glyph using the browser's Canvas2D path fill.
 /// This leverages the browser's native rasterizer which handles edge cases
 /// (self-intersecting contours, sub-pixel alignment) more accurately than
@@ -915,7 +931,26 @@ pub fn rasterize_pfr1_font_with_options(
                     steepen_alpha_ramp(alpha, 48, 208);
                 }
             };
-            let canvas_result = {
+            let canvas_result = if one_bit() {
+                // A pixel is ink when its centre is inside the outline, or when the outline covers enough of it
+                // (4x4 samples, 6 of 16): the second rule is a simple dropout control, keeping hairlines that
+                // pass between pixel centres (the hyphen of "e-mail", thin stems) without thickening the rest.
+                let centre = rasterize_glyph_to_alpha_mask(
+                    glyph, cell_width, cell_height,
+                    glyph_scale_x, glyph_scale_y,
+                    glyph_offset_x, glyph_offset_y,
+                    1,
+                );
+                let cover = rasterize_glyph_to_alpha_mask(
+                    glyph, cell_width, cell_height,
+                    glyph_scale_x, glyph_scale_y,
+                    glyph_offset_x, glyph_offset_y,
+                    4,
+                );
+                Some(centre.iter().zip(cover.iter())
+                    .map(|(&c, &v)| if c > 0 || v >= 96 { 255 } else { 0 })
+                    .collect())
+            } else {
                 #[cfg(target_arch = "wasm32")]
                 {
                     canvas_ctx.as_ref().and_then(|ctx| {

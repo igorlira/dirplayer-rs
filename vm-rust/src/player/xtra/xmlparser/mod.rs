@@ -260,13 +260,51 @@ impl XmlParserXtraInstance {
         Ok(player.alloc_datum(prop_list))
     }
 
-    /// makeList handler - converts parsed XML to Lingo property list
+    /// makeList handler - the parsed XML as Director's XML Parser Xtra returns it
+    /// (Director MX Lingo Dictionary, makeList()):
+    ///   ["ROOT OF XML DOCUMENT": ["!ATTRIBUTES": [:], "tag": ["!ATTRIBUTES": ["a": "v"], "child": [...], "!CHARDATA": "text"]]]
+    /// Every element is a property list keyed by strings: "!ATTRIBUTES" first, then its children in document
+    /// order, each under its own tag name (repeated names allowed), text as "!CHARDATA". Whitespace-only text
+    /// is dropped, as with Director's default ignoreWhiteSpace(TRUE). Movies index it by name and by position
+    /// (Moodstats reads `theList["ROOT OF XML DOCUMENT"]["moodstats"]["persondata"][i]` from i = 2).
     pub fn make_list(&self) -> Result<DatumRef, ScriptError> {
-        if let Some(ref root) = self.parsed_root {
-            Self::node_to_prop_list(root)
-        } else {
-            Ok(DatumRef::Void)
+        let Some(ref root) = self.parsed_root else { return Ok(DatumRef::Void) };
+        reserve_player_mut(|player| {
+            let attrs = player.alloc_datum(Datum::PropList(VecDeque::new(), false));
+            let attrs_key = player.alloc_datum(Datum::String("!ATTRIBUTES".to_string()));
+            let root_key = player.alloc_datum(Datum::String(root.name.clone()));
+            let root_list = Self::director_list(player, root);
+            let doc = player.alloc_datum(Datum::PropList(VecDeque::from(vec![(attrs_key, attrs), (root_key, root_list)]), false));
+            let doc_key = player.alloc_datum(Datum::String("ROOT OF XML DOCUMENT".to_string()));
+            Ok(player.alloc_datum(Datum::PropList(VecDeque::from(vec![(doc_key, doc)]), false)))
+        })
+    }
+
+    fn director_list(player: &mut crate::player::DirPlayer, node: &XmlNode) -> DatumRef {
+        let mut attrs: VecDeque<(DatumRef, DatumRef)> = VecDeque::new();
+        for (k, v) in &node.attributes {
+            attrs.push_back((player.alloc_datum(Datum::String(k.clone())), player.alloc_datum(Datum::String(v.clone()))));
         }
+        let mut items: VecDeque<(DatumRef, DatumRef)> = VecDeque::new();
+        let attrs_key = player.alloc_datum(Datum::String("!ATTRIBUTES".to_string()));
+        let attrs_val = player.alloc_datum(Datum::PropList(attrs, false));
+        items.push_back((attrs_key, attrs_val));
+        for child in &node.children {
+            match child {
+                XmlNodeChild::Element(c) => {
+                    let k = player.alloc_datum(Datum::String(c.name.clone()));
+                    let v = Self::director_list(player, c);
+                    items.push_back((k, v));
+                }
+                XmlNodeChild::Text(t) if !t.trim().is_empty() => {
+                    let k = player.alloc_datum(Datum::String("!CHARDATA".to_string()));
+                    let v = player.alloc_datum(Datum::String(t.clone()));
+                    items.push_back((k, v));
+                }
+                XmlNodeChild::Text(_) => {}
+            }
+        }
+        player.alloc_datum(Datum::PropList(items, false))
     }
 
     /// Convert a text node to a prop list with empty name
@@ -397,7 +435,7 @@ impl XmlParserXtraManager {
             "makelist" => instance.make_list(),
             "makesublist" => {
                 // makeSubList returns a property list for the root node (or could be called on child refs)
-                instance.make_list()
+                match instance.parsed_root.as_ref() { Some(root) => XmlParserXtraInstance::node_to_prop_list(root), None => Ok(DatumRef::Void) }
             }
             "geterror" => {
                 if let Some(ref error) = instance.error {

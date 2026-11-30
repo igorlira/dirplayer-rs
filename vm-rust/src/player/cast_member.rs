@@ -70,6 +70,11 @@ pub struct FieldMember {
     /// 134. Its sibling "talk.text" was authored WITH content, so its two values
     /// coincide (156/156), which is why only one of the two ever looked wrong.
     pub max_height: u16,
+    /// Set once Lingo assigns `member.rect` / `member.height`. For the non-growing box types (#fixed,
+    /// #scroll, #limit) Director then shows the field at that box: the sprite takes its height from the
+    /// member and `member.rect` reads it back, instead of the authored score box or the measured text.
+    /// (Moodstats' dropdown lists close by setting a one-line rect.)
+    pub box_set_by_lingo: bool,
     pub fixed_line_space: u16,  // Line spacing for text rendering
     pub top_spacing: i16,
     pub box_type: BuiltInSymbol,
@@ -299,6 +304,7 @@ impl FieldMember {
             formatting_runs: Vec::new(),
             text_height: 100,
             max_height: 0,
+            box_set_by_lingo: false,
             fixed_line_space: 0,
             top_spacing: 0,
             box_type: BuiltInSymbol::Adjust,
@@ -418,6 +424,7 @@ impl FieldMember {
             formatting_runs: Vec::new(),
             text_height: field_info.text_height,  // Text area height for dimension calculations
             max_height: field_info.max_height,
+            box_set_by_lingo: false,
             fixed_line_space: 0,  // Use default line spacing for text rendering
             top_spacing: field_info.scroll as i16,
             box_type: field_info.box_type(),
@@ -823,6 +830,14 @@ pub struct VectorShapeMember {
     /// breaks). Preserved so the `vertexList` getter round-trips Director's
     /// output (e.g. ui_pratbubbla has 4).
     pub new_curve_count: usize,
+    /// Vertex indices where a `#newCurve` marker started a new sub-path (set through `vertexList`).
+    /// Each curve is drawn (and closed/filled) on its own; without this every segment of a multi-
+    /// curve shape was joined into one path (Moodstats' grid of vertical lines drew as diagonals).
+    pub curve_starts: Vec<usize>,
+    /// Set once Lingo assigns `vertexList`: the vertices are then in the coordinate space of the
+    /// member's regPoint (vertex (x, y) shows at loc + (x, y) - regPoint), and an unstretched
+    /// #autoSize sprite takes the vertices' bounding box instead of the score's authored box.
+    pub vertices_from_lingo: bool,
 }
 
 impl VectorShapeMember {
@@ -885,6 +900,8 @@ impl VectorShapeMember {
             direct_to_stage: false,
             origin_mode: BuiltInSymbol::Center,
             new_curve_count: 0,
+            curve_starts: Vec::new(),
+            vertices_from_lingo: false,
         }
     }
 
@@ -993,6 +1010,8 @@ impl From<crate::director::enums::VectorShapeInfo> for VectorShapeMember {
             direct_to_stage: info.direct_to_stage,
             origin_mode: info.origin_mode,
             new_curve_count: info.new_curve_count,
+            curve_starts: Vec::new(),
+            vertices_from_lingo: false,
         }
     }
 }
@@ -5568,7 +5587,12 @@ impl CastMember {
                     }
                     // Use STXT run's height as line spacing — this is Director's
                     // computed line height (ascent + descent + leading) for the run.
-                    if first_run.height > 0 {
+                    // Only when it is plausible as a line stride (up to double spacing): in Mac-authored
+                    // fields the stored run height can be far larger than any line (Moodstats' Geneva-10
+                    // dropdowns store 25 and 64), and taken as fixedLineSpace it made `lineHeight` and
+                    // `member.rect` disagree with the lines actually drawn.
+                    let size = field_member.font_size.max(1);
+                    if first_run.height > 0 && first_run.height <= size.saturating_mul(2) {
                         field_member.fixed_line_space = first_run.height;
                     }
                     if first_run.style != 0 {

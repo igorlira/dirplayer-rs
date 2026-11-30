@@ -21,12 +21,29 @@ struct StreamEvent {
 ///   error: numeric error code (0 = no error)
 ///
 /// Each task progresses: Connecting -> InProgress (repeated) -> Complete/Error.
-pub async fn dispatch_pending_stream_status() {
+///
+/// `include_movie`: also report the movie's own file. False for the call right after prepareMovie: Shockwave
+/// reports the movie complete once it is playing, and startMovie handlers reset their load flags (issue 96's
+/// `percentloaded = 0`), so an earlier report would be overwritten.
+pub async fn dispatch_pending_stream_status(include_movie: bool) {
     let events: Vec<StreamEvent> = reserve_player_mut(|player| {
         if !player.enable_stream_status_handler {
             return vec![];
         }
         let mut result = vec![];
+        // Shockwave streams the movie file itself and reports it like any download. We load the whole file
+        // before the first frame, so the movie's own stream is reported once, already "Complete". A preloader
+        // that waits for it (Kaliber10000 issue 96's highway game: `tellStreamStatus(1)` in prepareMovie, START
+        // enabled once streamStatus says "Complete") otherwise never finishes.
+        if include_movie && !player.movie_stream_reported {
+            player.movie_stream_reported = true;
+            let mut url = player.movie.base_path.clone();
+            if !url.is_empty() && !url.ends_with('/') {
+                url.push('/');
+            }
+            url.push_str(&player.movie.file_name);
+            result.push(StreamEvent { url, state: "Complete", bytes_so_far: 1, bytes_total: 1, error: 0 });
+        }
         let task_ids: Vec<u32> = player.net_manager.tasks.keys().cloned().collect();
         for task_id in task_ids {
             let last_phase = player.stream_status_reported.get(&task_id).copied();

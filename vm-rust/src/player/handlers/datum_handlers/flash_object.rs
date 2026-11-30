@@ -329,7 +329,7 @@ fn convert_js_result_to_lingo_datum(
     if result.is_instance_of::<js_sys::Date>() {
         let date: js_sys::Date = result.unchecked_into();
         let ts = date.get_time() as i64;
-        let date_id = player.allocator.get_free_script_instance_id();
+        let date_id = player.new_date_id();
         let date_obj = DateObject::from_timestamp(date_id, ts);
         player.date_objects.insert(date_id, date_obj);
         return Ok(player.alloc_datum(Datum::DateRef(date_id)));
