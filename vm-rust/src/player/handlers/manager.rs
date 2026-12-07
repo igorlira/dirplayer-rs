@@ -1135,11 +1135,25 @@ impl BuiltInHandlerManager {
             Some(BuiltInSymbol::NetAbort) => NetHandlers::net_abort(args),
             // Cast/movie preload + unload commands: dirplayer loads everything
             // synchronously up front, so there is nothing to (un)cache. Accept
-            // as no-ops (netjack startMovie calls preLoadCast).
-            Some(BuiltInSymbol::MoveToFront | BuiltInSymbol::PreloadMember | BuiltInSymbol::PreloadBuffer | BuiltInSymbol::UnloadMember | BuiltInSymbol::Beep | BuiltInSymbol::PreLoadCast | BuiltInSymbol::UnLoadCast | BuiltInSymbol::PreLoadMovie | BuiltInSymbol::UnLoad) => Ok(DatumRef::Void),
+            // as no-ops (netjack startMovie calls preLoadCast). The same goes for
+            // `clearCache`, which empties the browser's network cache (The
+            // Slide-Box, Kaliber10000 issue 110, calls it before loading slides).
+            Some(BuiltInSymbol::MoveToFront | BuiltInSymbol::PreloadMember | BuiltInSymbol::PreloadBuffer | BuiltInSymbol::UnloadMember | BuiltInSymbol::Beep | BuiltInSymbol::PreLoadCast | BuiltInSymbol::UnLoadCast | BuiltInSymbol::PreLoadMovie | BuiltInSymbol::UnLoad | BuiltInSymbol::ClearCache) => Ok(DatumRef::Void),
             // Director's flushInputEvents() discards queued mouse/key events;
             // the browser player has no such queue to flush.
             Some(BuiltInSymbol::FlushInputEvents) => Ok(DatumRef::Void),
+            // Projector verbs with nothing to do in a browser: `register xtra, serial` unlocks a
+            // licensed Xtra, `installMenu` sets the OS menu bar, `proxyServer` routes net calls
+            // through a proxy, and `quit` leaves the application (the page stays). Moodstats calls
+            // the first three from startMovie.
+            Some(BuiltInSymbol::Register | BuiltInSymbol::InstallMenu | BuiltInSymbol::ProxyServer | BuiltInSymbol::Quit) => Ok(DatumRef::Void),
+            // There is no folder to list in a browser: "" is Director's answer past the last file.
+            Some(BuiltInSymbol::GetNthFileNameInFolder) => Ok(reserve_player_mut(|player| player.alloc_datum(Datum::String(String::new())))),
+            // `stageRight()` etc.: the function form of `the stageRight` (Kaliber10000 issue 96 positions its
+            // window with it).
+            Some(sym @ (BuiltInSymbol::StageLeft | BuiltInSymbol::StageTop | BuiltInSymbol::StageRight | BuiltInSymbol::StageBottom)) => {
+                reserve_player_mut(|player| player.get_movie_prop(sym.into()))
+            }
             Some(BuiltInSymbol::PuppetTempo) => MovieHandlers::puppet_tempo(args),
             Some(BuiltInSymbol::Objectp) => TypeHandlers::objectp(args),
             Some(BuiltInSymbol::Voidp) => TypeHandlers::voidp(args),
@@ -1670,6 +1684,11 @@ impl BuiltInHandlerManager {
                 PropListDatumHandlers::delete_prop(list, args)
             }
             Some(BuiltInSymbol::Append) => {
+                // `append(xtraInstance, …)` is that Xtra's own method (PrintOMatic's append(doc, text)).
+                let xtra = reserve_player_ref(|player| player.get_datum(&args[0]).to_xtra_instance().ok().map(|(n, id)| (n.to_string(), *id)));
+                if let Some((xtra_name, instance_id)) = xtra {
+                    return call_xtra_instance_handler(&xtra_name, instance_id, "append", &args[1..].to_vec());
+                }
                 let list = &args[0];
                 let args = &args[1..].to_vec();
                 ListDatumHandlers::append(list, args)
@@ -1876,7 +1895,14 @@ impl BuiltInHandlerManager {
                 })
             }
             Some(BuiltInSymbol::Label) => Self::label(args),
-            Some(BuiltInSymbol::Alert) => Self::alert(args),
+            Some(BuiltInSymbol::Alert) => {
+                // `alert(muiInstance, props)` is the MUI Xtra's dialog, not the plain alert.
+                let xtra = args.first().and_then(|a| reserve_player_ref(|player| player.get_datum(a).to_xtra_instance().ok().map(|(n, id)| (n.to_string(), *id))));
+                if let Some((xtra_name, instance_id)) = xtra {
+                    return call_xtra_instance_handler(&xtra_name, instance_id, "alert", &args[1..].to_vec());
+                }
+                Self::alert(args)
+            }
             Some(BuiltInSymbol::Objectp) => Self::object_p(args),
             Some(BuiltInSymbol::SoundBusy) => TypeHandlers::sound_busy(args),
             // `stopSound` (Director 11.5 Scripting Dictionary p.872) —
@@ -1969,9 +1995,11 @@ impl BuiltInHandlerManager {
                         }
                         _ => None,
                     };
+                    // Queued, not started: holding the playhead here would also re-arm on every tick for a
+                    // frame script that calls puppetTransition in exitFrame, freezing the movie on that frame
+                    // (Moodstats' start screen). It plays on the next frame change (player/mod.rs advance_frame).
                     if let Some(info) = info {
-                        player.pending_transition = Some(info);
-                        player.begin_transition_hold(info.duration_ms);
+                        player.queued_puppet_transition = Some(info);
                     }
                     Ok(DatumRef::Void)
                 })

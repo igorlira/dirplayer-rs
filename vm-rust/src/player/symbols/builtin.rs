@@ -108,6 +108,13 @@ define_builtin_symbols! {
     "period" => Period,
     // Global Lingo verbs dirplayer implements that the upstream table lacked.
     "netAbort" => NetAbort,
+    "clearCache" => ClearCache,
+    // Projector-only verbs Moodstats (Cuban Council, 2002) calls at start-up and on exit.
+    "register" => Register,
+    "installMenu" => InstallMenu,
+    "proxyServer" => ProxyServer,
+    "quit" => Quit,
+    "getNthFileNameInFolder" => GetNthFileNameInFolder,
     "preLoadCast" => PreLoadCast,
     "unLoadCast" => UnLoadCast,
     "preLoadMovie" => PreLoadMovie,

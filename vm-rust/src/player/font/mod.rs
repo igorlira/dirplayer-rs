@@ -161,18 +161,21 @@ impl FontManager {
     ) -> Option<Rc<BitmapFont>> {
         let requested_size = size.unwrap_or(0);
         let requested_style = style.unwrap_or(0);
+        // 1-bit atlases (see rasterizer::set_one_bit) live under their own keys
+        let one_bit = crate::director::chunks::pfr1::rasterizer::one_bit() && requested_size > 0;
+        let sfx = if one_bit { "_1b" } else { "" };
 
         // Fast path: exact size/style cache hit to avoid reparsing/rerasterizing PFR fonts.
         if requested_size > 0 {
             let lc = font_name.to_ascii_lowercase();
             let mut exact_keys = vec![
-                format!("{}_{}_{}", lc, requested_size, requested_style),
-                format!("{}_{}_0", lc, requested_size),
+                format!("{}_{}_{}{}", lc, requested_size, requested_style, sfx),
+                format!("{}_{}_0{}", lc, requested_size, sfx),
             ];
             let canon = Self::canonical_font_name(font_name);
             if !canon.is_empty() {
-                exact_keys.push(format!("{}_{}_{}", canon, requested_size, requested_style));
-                exact_keys.push(format!("{}_{}_0", canon, requested_size));
+                exact_keys.push(format!("{}_{}_{}{}", canon, requested_size, requested_style, sfx));
+                exact_keys.push(format!("{}_{}_0{}", canon, requested_size, sfx));
             }
 
             for key in exact_keys {
@@ -184,9 +187,11 @@ impl FontManager {
             }
         }
 
-        if let Some(font) = self.get_font_with_cast(font_name, Some(cast_manager), size, style) {
-            if size.map_or(true, |s| s == font.font_size) {
-                return Some(font);
+        if !one_bit {
+            if let Some(font) = self.get_font_with_cast(font_name, Some(cast_manager), size, style) {
+                if size.map_or(true, |s| s == font.font_size) {
+                    return Some(font);
+                }
             }
         }
 
@@ -355,10 +360,12 @@ impl FontManager {
                         };
 
                         let rc_font = Rc::new(font);
-                        let cache_key = Self::cache_key(&format!("{}_{}_{}", font_name, requested_size, style.unwrap_or(0)));
+                        let cache_key = Self::cache_key(&format!("{}_{}_{}{}", font_name, requested_size, style.unwrap_or(0), sfx));
                         self.font_cache.insert(cache_key, Rc::clone(&rc_font));
-                        self.font_cache.insert(Self::cache_key(font_name), Rc::clone(&rc_font));
-                        self.font_cache.insert(Self::cache_key(&member.name), Rc::clone(&rc_font));
+                        if !one_bit {
+                            self.font_cache.insert(Self::cache_key(font_name), Rc::clone(&rc_font));
+                            self.font_cache.insert(Self::cache_key(&member.name), Rc::clone(&rc_font));
+                        }
 
                         let font_ref = self.font_counter;
                         self.font_counter += 1;
@@ -457,10 +464,12 @@ impl FontManager {
                             };
 
                             let rc_font = Rc::new(font);
-                            let cache_key = Self::cache_key(&format!("{}_{}_{}", font_name, requested_size, style.unwrap_or(0)));
+                            let cache_key = Self::cache_key(&format!("{}_{}_{}{}", font_name, requested_size, style.unwrap_or(0), sfx));
                             self.font_cache.insert(cache_key, Rc::clone(&rc_font));
-                            self.font_cache.insert(Self::cache_key(font_name), Rc::clone(&rc_font));
-                            self.font_cache.insert(Self::cache_key(&key), Rc::clone(&rc_font));
+                            if !one_bit {
+                                self.font_cache.insert(Self::cache_key(font_name), Rc::clone(&rc_font));
+                                self.font_cache.insert(Self::cache_key(&key), Rc::clone(&rc_font));
+                            }
 
                             let font_ref = self.font_counter;
                             self.font_counter += 1;

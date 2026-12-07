@@ -5715,6 +5715,29 @@ pub fn get_sprite_at(player: &DirPlayer, x: i32, y: i32, scripted: bool) -> Opti
     return None;
 }
 
+/// The topmost sprite at (x, y) that can take a click: one with a script (an "active" sprite), editable
+/// text or field, or a moveable sprite. Script-less decoration drawn on top (Moodstats' dropdown_markers
+/// bitmap over its form) doesn't take keyboard focus or drags away from the editable text under it.
+pub fn get_clickable_sprite_at(player: &DirPlayer, x: i32, y: i32) -> Option<u32> {
+    for channel in player.movie.score.get_sorted_channels(player.movie.current_frame).iter().rev() {
+        let s = &channel.sprite;
+        if !concrete_sprite_hit_test(player, s, x, y) || is_click_transparent_sprite(player, s) {
+            continue;
+        }
+        let editable = s.editable || s.member.as_ref()
+            .and_then(|r| player.movie.cast_manager.find_member_by_ref(r))
+            .map_or(false, |m| match &m.member_type {
+                crate::player::cast_member::CastMemberType::Field(f) => f.editable,
+                crate::player::cast_member::CastMemberType::Text(t) => t.info.as_ref().map_or(false, |i| i.editable),
+                _ => false,
+            });
+        if editable || s.moveable || is_active_sprite(player, s) {
+            return Some(s.number as u32);
+        }
+    }
+    None
+}
+
 /// Version of `get_concrete_sprite_rect` that applies the stage auto-scale
 /// factor — used by the renderer so content fills drawRect when it exceeds
 /// movie.rect. Hit-testing / Lingo APIs keep using the unscaled variant so
@@ -5761,7 +5784,10 @@ pub fn measure_field_text_height(
     use crate::player::handlers::datum_handlers::cast_member::font::FontMemberHandlers;
 
     let cache_key = FontManager::cache_key(&field_member.font);
-    let bitmap_font = player.font_manager.font_cache.get(&cache_key).cloned();
+    // Only embedded (PFR) fonts are drawn from their bitmap atlas; anything else is drawn by the browser
+    // (the renderer's rule), so measure those natively below even if a System fallback is cached by name.
+    let bitmap_font = player.font_manager.font_cache.get(&cache_key).cloned()
+        .filter(|f| f.char_widths.is_some() || field_member.font.is_empty() || field_member.font == "System");
     let inner_width = (field_width - extras).max(1) as u16;
 
     // A fixed_line_space wildly larger than the font size is a mis-parsed field
@@ -5790,10 +5816,16 @@ pub fn measure_field_text_height(
                 0,
             ).1 as i32
         } else {
+            // PFR fonts are drawn one line per point size (render_text_to_texture), not per atlas cell.
+            let drawn_stride = if f.char_widths.is_some() && sane_fls == 0 && field_member.font_size > 0 {
+                Some(field_member.font_size)
+            } else {
+                None
+            };
             measure_text(
                 &field_member.text,
                 f,
-                None,
+                drawn_stride,
                 sane_fls,
                 field_member.top_spacing,
                 0,
@@ -6201,6 +6233,14 @@ pub fn get_concrete_sprite_rect(player: &DirPlayer, sprite: &Sprite) -> IntRect 
                 // it is not stated in the Scripting Dictionary, and the 168 above
                 // is what pins it.
                 member_authored_w + chrome_w + FIELD_SCROLLBAR_WIDTH
+            } else if chrome_w > 0 && member_authored_w > 0
+                && (field_member.box_set_by_lingo || sprite.width == member_authored_w)
+            {
+                // A #fixed/#limit field whose channel carries the bare text width (or whose rect Lingo set):
+                // the border and margin go around that text box, as they already do for the height below.
+                // Moodstats' dropdown fields (104 wide, border 1, margin 3) stopped 8 px short of the frame
+                // drawn for them, leaving a dark strip at the right end.
+                member_authored_w + chrome_w
             } else {
                 sprite.width
             };
@@ -6250,6 +6290,11 @@ pub fn get_concrete_sprite_rect(player: &DirPlayer, sprite: &Sprite) -> IntRect 
                 (member_box_h, "adjust+member-height")
             } else if field_member.word_wrap && is_adjust && field_member.text_height > 0 {
                 ((field_member.text_height as i32 + extras).max(member_box_h), "wrap+adjust+text_height")
+            } else if !is_adjust && field_member.box_set_by_lingo && member_box_h > 0 {
+                // Lingo set `member.rect`/`member.height` on a #fixed/#scroll/#limit field:
+                // Director shows the field at that box (a dropdown closed to one line), with the
+                // border and margin around it — the text is drawn inset by them (text_inset).
+                (member_box_h + extras, "non-adjust+lingo-box")
             } else if !is_adjust && (field_member.max_height as i32) > sprite.height {
                 // Non-auto-sizing box types (#scroll / #fixed / #limit) take their
                 // height from the member's authored BOX, which lives in FieldInfo
@@ -6656,6 +6701,21 @@ pub fn get_concrete_sprite_rect(player: &DirPlayer, sprite: &Sprite) -> IntRect 
                 sprite.loc_v - reg_y,
                 sprite.loc_h - reg_x + use_width,
                 sprite.loc_v - reg_y + use_height,
+            )
+        }
+        CastMemberType::VectorShape(vs) if vs.vertices_from_lingo && sprite.stretch == 0 && !vs.vertices.is_empty() => {
+            // Vertices set by Lingo (#autoSize, sprite not stretched): the sprite is the vertices'
+            // bounding box, placed so vertex (x, y) shows at loc + (x, y) - regPoint. Moodstats draws its
+            // graphs this way — curves, shadow curves and dots all at loc (50, 45), regPoint (0, 0), with
+            // x running from a negative scroll offset to past the view; mapping the bbox into the score's
+            // authored box instead shifted and stretched them.
+            // The regPoint Lingo reports (the member's), not the vector header's stored origin.
+            let (rx, ry) = (member.reg_point.0 as f32, member.reg_point.1 as f32);
+            IntRect::from(
+                (sprite.loc_h as f32 - rx + vs.bbox_left).floor() as i32,
+                (sprite.loc_v as f32 - ry + vs.bbox_top).floor() as i32,
+                (sprite.loc_h as f32 - rx + vs.bbox_right).ceil() as i32,
+                (sprite.loc_v as f32 - ry + vs.bbox_bottom).ceil() as i32,
             )
         }
         CastMemberType::VectorShape(vs) => {

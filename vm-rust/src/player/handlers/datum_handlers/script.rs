@@ -336,7 +336,10 @@ impl ScriptDatumHandlers {
             // (SpongeBob "JellyFishin'" nav object: `on new me, targetMovie`
             // has no `return me`, so navMovieObj was VOID and gotoExitPage /
             // gotoMainMovieAgain dispatched on Void.)
-            if matches!(result_scope.return_value, DatumRef::Void) {
+            // An explicit `return void()` still yields VOID: issue 111 of K10k
+            // ("loader_game.dcr") returns it when it runs out of sprite channels
+            // and checks `voidp` before registering the child.
+            if matches!(result_scope.return_value, DatumRef::Void) && !result_scope.explicit_return {
                 return Ok(datum_ref);
             }
             return Ok(result_scope.return_value);

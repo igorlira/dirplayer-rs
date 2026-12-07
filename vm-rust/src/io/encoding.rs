@@ -89,6 +89,14 @@ pub fn glyph_byte_for(c: char) -> u8 {
     char_to_win1252_byte(c).unwrap_or(0)
 }
 
+/// Unicode → Mac Roman byte (ASCII as itself, 0x80-0xFF through MACROMAN_HIGH).
+pub fn char_to_macroman_byte(c: char) -> Option<u8> {
+    if (c as u32) < 0x80 {
+        return Some(c as u8);
+    }
+    MACROMAN_HIGH.iter().position(|&m| m == c).map(|i| 0x80 + i as u8)
+}
+
 /// Decode a slice of Windows-1252 bytes into a Rust `String`.
 /// Replaces the old `String::from_utf8_lossy(bytes).into_owned()` pattern,
 /// which mangled every non-ASCII byte into U+FFFD because Director text is
@@ -115,7 +123,19 @@ pub fn decode_win1252(bytes: &[u8]) -> String {
 /// bytes to come in well-formed continuation patterns. The check is cheap
 /// (`std::str::from_utf8` is O(n) and bails on the first invalid sequence),
 /// so the fallback only runs when the strict path actually fails.
+/// Set when the movie being read is Mac-authored (big-endian `RIFX` header): Director on the Mac stores member
+/// text, field text and the files it writes in Mac Roman, and the Windows player converted it on display. Then
+/// [`decode_text_auto`] falls back to Mac Roman instead of Win-1252 (Moodstats' “quotes” are 0xD2/0xD3).
+static MAC_AUTHORED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_mac_authored(mac: bool) {
+    MAC_AUTHORED.store(mac, std::sync::atomic::Ordering::Relaxed);
+}
+
 pub fn decode_text_auto(bytes: &[u8]) -> String {
+    if MAC_AUTHORED.load(std::sync::atomic::Ordering::Relaxed) {
+        return decode_text_auto_macroman(bytes);
+    }
     let bytes = if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
         &bytes[3..]
     } else {

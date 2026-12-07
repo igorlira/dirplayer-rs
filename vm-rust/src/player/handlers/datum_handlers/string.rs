@@ -103,6 +103,19 @@ impl StringDatumUtils {
                 Ok(Datum::Int(code))
             }
             Some(BuiltInSymbol::CharSpacing) => Ok(Datum::Int(0)),
+            // Dot-syntax conversions, `"2002".integer` = integer("2002") (Moodstats' calendar does
+            // `gCurrentYear = gCurrentYear.integer`): a number for numeric text (a decimal rounds),
+            // VOID for anything else.
+            Some(BuiltInSymbol::Integer) => {
+                let t = value.trim();
+                Ok(match t.parse::<i64>() {
+                    Ok(n) => Datum::Int(n as i32),
+                    Err(_) => t.parse::<f64>().map(|f| Datum::Int(f.round() as i32)).unwrap_or(Datum::Void),
+                })
+            }
+            Some(BuiltInSymbol::Float) => {
+                Ok(value.trim().parse::<f64>().map(Datum::Float).unwrap_or(Datum::Void))
+            }
             Some(BuiltInSymbol::Char) => {
                 // String chunk type accessed as property — return the string itself
                 // so subsequent indexing (e.g., .char[1]) can work via character indexing

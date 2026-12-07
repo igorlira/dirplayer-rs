@@ -1500,7 +1500,8 @@ impl Bitmap {
             max_x = max_x.max(v.x);
             max_y = max_y.max(v.y);
         }
-        let pad = vector_data.stroke_width / 1.0;
+        // Same padding as VectorShapeMember::recompute_bbox for Lingo-built shapes, whose sprite rect is that bbox.
+        let pad = if vector_data.vertices_from_lingo { vector_data.stroke_width / 2.0 } else { vector_data.stroke_width / 1.0 };
         min_x -= pad;
         min_y -= pad;
         max_x += pad;
@@ -1524,6 +1525,26 @@ impl Bitmap {
             (px, py)
         };
 
+        // Each sub-path (split at the `#newCurve` markers) is flattened, filled and stroked on its own.
+        let mut bounds: Vec<usize> = vec![0];
+        bounds.extend(vector_data.curve_starts.iter().copied().filter(|&i| i > 0 && i < verts.len()));
+        bounds.push(verts.len());
+        for w in bounds.windows(2) {
+            let curve = &verts[w[0]..w[1]];
+            if curve.len() >= 2 {
+                self.draw_vector_curve(vector_data, curve, &map_point, palettes, alpha);
+            }
+        }
+    }
+
+    fn draw_vector_curve(
+        &mut self,
+        vector_data: &crate::player::cast_member::VectorShapeMember,
+        verts: &[crate::director::enums::VectorShapeVertex],
+        map_point: &dyn Fn(f32, f32) -> (f32, f32),
+        palettes: &PaletteMap,
+        alpha: f32,
+    ) {
         // Flatten all bezier segments into polyline points
         let mut all_points: Vec<(f32, f32)> = Vec::new();
         let num_segments = if vector_data.closed {

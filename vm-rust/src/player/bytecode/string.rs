@@ -459,6 +459,39 @@ impl StringBytecodeHandler {
         })
     }
 
+    /// `hilite <chunk> of field <n>`: select that character range of the field (its `selStart`/`selEnd`),
+    /// which Director draws as highlighted text. Operands as for `delete chunk`. Other variable types
+    /// (only fields can be hilited) are ignored. (Moodstats' dropdown lists hilite the current item.)
+    pub fn hilite_chunk(
+        ctx: &BytecodeHandlerContext,
+    ) -> Result<HandlerExecutionResult, ScriptError> {
+        reserve_player_mut(|player| {
+            let bytecode_obj = player.get_ctx_current_bytecode(ctx).obj;
+            let var_type = bytecode_obj as u32;
+            let (id_ref, cast_id_ref) = read_context_var_args(player, var_type, ctx.scope_ref);
+            let chunk_expr = Self::read_single_chunk_ref(player, ctx)?;
+            if var_type == 0x6 {
+                let member_ref = {
+                    let cast_id_opt = cast_id_ref.as_ref().map(|r| player.get_datum(r));
+                    player.movie.cast_manager
+                        .find_member_ref_by_identifiers(player.get_datum(&id_ref), cast_id_opt, &player.allocator)
+                        .ok()
+                        .flatten()
+                };
+                if let Some(member_ref) = member_ref {
+                    if let Some(member) = player.movie.cast_manager.find_mut_member_by_ref(&member_ref) {
+                        if let crate::player::cast_member::CastMemberType::Field(field) = &mut member.member_type {
+                            let (start, end) = crate::player::handlers::datum_handlers::string_chunk::StringChunkHandlers::resolve_chunk_char_range(&field.text, &chunk_expr);
+                            field.sel_start = start as i32;
+                            field.sel_end = end.max(start) as i32;
+                        }
+                    }
+                }
+            }
+            Ok(HandlerExecutionResult::Advance)
+        })
+    }
+
     pub fn delete_chunk(
         ctx: &BytecodeHandlerContext,
     ) -> Result<HandlerExecutionResult, ScriptError> {

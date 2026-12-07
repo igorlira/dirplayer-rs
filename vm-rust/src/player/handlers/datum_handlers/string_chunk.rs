@@ -417,11 +417,23 @@ impl StringChunkUtils {
                 Ok(new_string)
             }
             StringChunkType::Item | StringChunkType::Word | StringChunkType::Line => {
-                let chunk_list = StringChunkUtils::resolve_chunk_list(
+                let mut chunk_list = StringChunkUtils::resolve_chunk_list(
                     string,
                     chunk_expr.chunk_type.clone(),
                     chunk_expr.item_delimiter,
                 )?;
+                // Putting into a line or item past the end extends the string with empty ones, as in
+                // Director: `put "x" into line 3 of ""` gives RETURN & RETURN & "x". (Moodstats fills its
+                // profile view with `member("viewsettings_middle").line[n] = value` on an empty member.)
+                let pads = matches!(chunk_expr.chunk_type, StringChunkType::Item | StringChunkType::Line);
+                if pads {
+                    if chunk_list.is_empty() {
+                        chunk_list.push(String::new());
+                    }
+                    while (chunk_list.len() as i32) < chunk_expr.start {
+                        chunk_list.push(String::new());
+                    }
+                }
                 let (start, end) = StringChunkUtils::vm_range_to_host(
                     (chunk_expr.start, chunk_expr.end),
                     chunk_list.len(),
@@ -437,7 +449,8 @@ impl StringChunkUtils {
                 let delimiter = match chunk_expr.chunk_type {
                     StringChunkType::Item => chunk_expr.item_delimiter.to_string(),
                     StringChunkType::Word => " ".to_string(),
-                    StringChunkType::Line => "\r\n".to_string(),
+                    // Director's line delimiter is RETURN; keep CRLF only for text that already uses it.
+                    StringChunkType::Line => if string.contains("\r\n") { "\r\n".to_string() } else { "\r".to_string() },
                     _ => unreachable!(),
                 };
                 Ok(new_chunks.join(&delimiter))
@@ -813,6 +826,28 @@ impl StringChunkHandlers {
                                     break;
                                 }
                             }
+                        }
+                    }
+                }
+            }
+            "fixedlinespace" => {
+                // Per-paragraph spacing isn't modelled here. Approximation: a chunk that runs to the
+                // member's last line sets the member's fixedLineSpace (Moodstats sets line[2] = 19,
+                // line[3] = 8, then line[4..count] = 11 for its comment boxes, so most lines get 11);
+                // other ranges are accepted without effect instead of stopping the movie.
+                let new_val = player.get_datum(value_ref).int_value()?.max(0) as u16;
+                let datum = player.get_datum(datum_ref).clone();
+                if let Datum::StringChunk(StringChunkSource::Member(member_ref), expr, _) = datum {
+                    if let Some(member) = player.movie.cast_manager.find_member_by_ref_mut(&member_ref) {
+                        let line_count = |t: &str| t.split(|c| c == '\r' || c == '\n').count() as i32;
+                        match member.member_type {
+                            CastMemberType::Text(ref mut text) => {
+                                if expr.end <= 0 || expr.end >= line_count(&text.text) { text.fixed_line_space = new_val; }
+                            }
+                            CastMemberType::Field(ref mut field) => {
+                                if expr.end <= 0 || expr.end >= line_count(&field.text) { field.fixed_line_space = new_val; }
+                            }
+                            _ => {}
                         }
                     }
                 }

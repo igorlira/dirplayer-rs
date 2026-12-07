@@ -390,8 +390,14 @@ pub struct DirPlayer {
     pub next_xml_id: u32,
     pub sound_manager: SoundManager,
     pub date_objects: HashMap<u32, DateObject>,
+    /// Ids for `date_objects`. They used to come from `allocator.get_free_script_instance_id()`, which
+    /// returns the same free id until a script instance takes it, so every new date overwrote the last
+    /// one (`date(a) - date(b)` was always 0 and `<` always false).
+    pub next_date_id: u32,
     pub math_objects: HashMap<u32, MathObject>,
     pub enable_stream_status_handler: bool,
+    /// The movie's own file has been reported to `on streamStatus` (see stream_status.rs).
+    pub movie_stream_reported: bool,
     /// Tracks the last streamStatus phase reported per net task.
     pub stream_status_reported: HashMap<u32, net_task::StreamStatusPhase>,
     pub is_in_frame_update: bool,
@@ -583,6 +589,9 @@ pub struct DirPlayer {
     /// A score transition detected on frame entry, awaiting playback start by the
     /// renderer (which snapshots the pre-transition stage). Set by advance_frame.
     pub pending_transition: Option<crate::player::cast_member::TransitionInfo>,
+    /// A `puppetTransition` waiting for the playhead to move: Director plays it between the current frame and
+    /// the next one, so it starts (and holds the playhead) only on the next real frame change.
+    pub queued_puppet_transition: Option<crate::player::cast_member::TransitionInfo>,
     /// True while a score/puppet transition holds the playhead (Director blocks
     /// during a transition). The renderer clears it when the animation completes
     /// (precise sync). A separate field from `is_in_transition` (which means a
@@ -804,12 +813,14 @@ impl DirPlayer {
             next_xml_id: 1000,
             sound_manager: sound_manager,
             date_objects: HashMap::new(),
+            next_date_id: 1,
             math_objects: HashMap::new(),
             click_on_sprite: 0,
             member_script_sprite_num: 0,
             pending_cue_events: Vec::new(),
             audio_sync_anchor: None,
             enable_stream_status_handler: false,
+            movie_stream_reported: false,
             stream_status_reported: HashMap::new(),
             is_in_frame_update: false,
             is_dispatching_events: false,
@@ -864,6 +875,7 @@ impl DirPlayer {
             movie_reload_data: None,
             is_in_transition: false,
             pending_transition: None,
+            queued_puppet_transition: None,
             score_transition_active: false,
             transition_hold_until_ms: None,
             actor_list_generation: 0,
@@ -1412,6 +1424,8 @@ impl DirPlayer {
     }
 
     pub(crate) async fn load_movie_from_dir(&mut self, dir: DirectorFile) {
+        // a newly loaded movie's own stream is reported again (stream_status.rs)
+        self.movie_stream_reported = false;
         // Start this movie from the builtin display-spelling baseline. A cast's
         // name table claims the spelling for symbols it defines
         // (`Symbol::from_str_authoritative`), and Director resets that per movie.
@@ -1889,6 +1903,10 @@ impl DirPlayer {
                     self.begin_transition_hold(info.duration_ms);
                 }
             }
+            if let Some(info) = self.queued_puppet_transition.take() {
+                self.pending_transition = Some(info);
+                self.begin_transition_hold(info.duration_ms);
+            }
         }
 
         // NOTE: Filmloop frames are advanced solely by update_filmloop_frames() in the main loop.
@@ -1929,6 +1947,12 @@ impl DirPlayer {
         let dur = (duration_ms as i64).clamp(1, 4000);
         self.transition_hold_until_ms =
             Some(chrono::Utc::now().timestamp_millis() + dur + 2000);
+    }
+
+    pub fn new_date_id(&mut self) -> u32 {
+        let id = self.next_date_id;
+        self.next_date_id = self.next_date_id.wrapping_add(1).max(1);
+        id
     }
 
     pub fn stop(&mut self) {
@@ -2861,7 +2885,7 @@ impl DirPlayer {
                 Ok(self.alloc_datum(Datum::String(stats)))
             },
             BuiltInSymbol::SystemDate => {
-                let date_id = self.allocator.get_free_script_instance_id();
+                let date_id = self.new_date_id();
                 let date_obj = crate::player::handlers::datum_handlers::date::DateObject::new(date_id);
                 self.date_objects.insert(date_id, date_obj);
                 Ok(self.alloc_datum(Datum::DateRef(date_id)))
@@ -4226,6 +4250,21 @@ pub async fn player_call_global_handler(
         ))
         .await;
     }
+    // Function-call form on an Xtra instance, `openFile(gFile, "data.xml", 1)`: Director
+    // treats it as `gFile.openFile("data.xml", 1)`. Route it to the instance's async handler
+    // when it has one (FileIO's openFile fetches), as the method form already is; the sync
+    // fallback in BuiltInHandlerManager::call_handler cannot await. (Moodstats, 2002.)
+    if let Some(first) = args.first() {
+        let xtra = reserve_player_ref(|player| {
+            player.get_datum(first).to_xtra_instance().ok().map(|(n, id)| (n.to_string(), *id))
+        });
+        if let Some((xtra_name, instance_id)) = xtra {
+            if xtra::manager::has_xtra_instance_async_handler(&xtra_name, &handler_name.to_string(), instance_id) {
+                let rest = args[1..].to_vec();
+                return xtra::manager::call_xtra_instance_async_handler(&xtra_name, instance_id, &handler_name.to_string(), &rest).await;
+            }
+        }
+    }
     // Xtra static async handlers (e.g. Curl's exec/execAsync). These would
     // otherwise be eaten by BuiltInHandlerManager::call_handler and reported
     // as "No built-in handler".
@@ -4567,7 +4606,7 @@ fn setup_handler_frame(
         virtual_scripts::VirtualScriptRegistry::try_call_handler(player, &script_member_ref, receiver.as_ref(), handler_name, arg_list)
     });
     match virtual_result {
-        Ok(Some(return_value)) => return Ok(FrameSetup::Early(ScopeResult { return_value, passed: false })),
+        Ok(Some(return_value)) => return Ok(FrameSetup::Early(ScopeResult { return_value, passed: false, explicit_return: false })),
         Ok(None) => {}
         Err(e) => return Err(e),
     }
@@ -4577,7 +4616,7 @@ fn setup_handler_frame(
         &script_member_ref, handler_name.as_str(), arg_list, receiver.is_some(),
     ) {
         match js_result {
-            Ok(return_value) => return Ok(FrameSetup::Early(ScopeResult { return_value, passed: false })),
+            Ok(return_value) => return Ok(FrameSetup::Early(ScopeResult { return_value, passed: false, explicit_return: false })),
             Err(msg) => return Err(ScriptError::new(format!("JS handler {} threw: {}", handler_name, msg))),
         }
     }
@@ -5230,6 +5269,7 @@ pub async fn player_call_script_handler_raw_args(
                     ScopeResult {
                         passed: scope.passed,
                         return_value: scope.return_value.clone(),
+                        explicit_return: scope.explicit_return,
                     }
                 };
                 player.pop_scope();
@@ -5466,8 +5506,8 @@ async fn run_movie_init_sequence() {
     player_wait_available().await;
 
     // Dispatch streamStatus for any resources already loaded by the time prepareMovie
-    // enables the handler (movie file, external casts, etc.)
-    stream_status::dispatch_pending_stream_status().await;
+    // enables the handler (external casts, etc.; the movie file itself is reported once it plays)
+    stream_status::dispatch_pending_stream_status(false).await;
 
     // Initialize sprites
     reserve_player_mut(|player| {
@@ -6074,7 +6114,7 @@ pub async fn run_single_frame() -> (bool, bool) {
     });
 
     // Dispatch streamStatus for any net tasks that completed since last check
-    stream_status::dispatch_pending_stream_status().await;
+    stream_status::dispatch_pending_stream_status(true).await;
 
     // --- Phase 1: Execute frame scripts ---
     if !is_script_paused {
@@ -7421,7 +7461,9 @@ async fn player_ext_call<'a>(
         "return" => {
             let return_value = if let Some(return_value) = args.first() {
                 reserve_player_mut(|player| {
-                    player.scopes.get_mut(scope_ref).unwrap().return_value = return_value.clone();
+                    let scope = player.scopes.get_mut(scope_ref).unwrap();
+                    scope.return_value = return_value.clone();
+                    scope.explicit_return = true;
                 });
                 return_value.clone()
             } else {

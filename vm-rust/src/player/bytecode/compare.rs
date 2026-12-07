@@ -13,6 +13,19 @@ use super::handler_manager::BytecodeHandlerContext;
 pub struct CompareBytecodeHandler {}
 
 impl CompareBytecodeHandler {
+    /// Dates compare by the moment they stand for: a `DateRef` is replaced by its timestamp (ms) before
+    /// comparing. The shared comparison functions only see datum ids, so `date(a) < date(b)` was always
+    /// false and two equal dates were unequal (Moodstats' View Data loops over its days with these).
+    fn cmp_value(player: &crate::player::DirPlayer, r: &crate::player::DatumRef) -> crate::director::lingo::datum::Datum {
+        match player.get_datum(r) {
+            crate::director::lingo::datum::Datum::DateRef(id) => match player.date_objects.get(id) {
+                Some(d) => crate::director::lingo::datum::Datum::Float(d.timestamp_ms as f64),
+                None => player.get_datum(r).clone(),
+            },
+            other => other.clone(),
+        }
+    }
+
     pub fn gt(ctx: &BytecodeHandlerContext) -> Result<HandlerExecutionResult, ScriptError> {
         reserve_player_mut(|player| {
             let (lv, rv) = Self::pop2(player, ctx, "gt")?;
@@ -23,7 +36,7 @@ impl CompareBytecodeHandler {
             }
             let right = rv.into_ref();
             let left = lv.into_ref();
-            let is_gt = datum_greater_than(player.get_datum(&left), player.get_datum(&right), &player.allocator)?;
+            let is_gt = datum_greater_than(&Self::cmp_value(player, &left), &Self::cmp_value(player, &right), &player.allocator)?;
             let result_id = player.alloc_datum(datum_bool(is_gt));
             player.scopes.get_mut(ctx.scope_ref).unwrap().stack.push(result_id);
             Ok(HandlerExecutionResult::Advance)
@@ -40,7 +53,7 @@ impl CompareBytecodeHandler {
             }
             let right = rv.into_ref();
             let left = lv.into_ref();
-            let is_lt = datum_less_than(player.get_datum(&left), player.get_datum(&right), &player.allocator)?;
+            let is_lt = datum_less_than(&Self::cmp_value(player, &left), &Self::cmp_value(player, &right), &player.allocator)?;
             let result_id = player.alloc_datum(datum_bool(is_lt));
             player.scopes.get_mut(ctx.scope_ref).unwrap().stack.push(result_id);
             Ok(HandlerExecutionResult::Advance)
@@ -57,8 +70,8 @@ impl CompareBytecodeHandler {
             }
             let right = rv.into_ref();
             let left = lv.into_ref();
-            let l = player.get_datum(&left);
-            let rgt = player.get_datum(&right);
+            let l = &Self::cmp_value(player, &left);
+            let rgt = &Self::cmp_value(player, &right);
             let is_lt = datum_less_than(l, rgt, &player.allocator)?;
             let is_eq = datum_equals(l, rgt, &player.allocator)?;
             let result_id = player.alloc_datum(datum_bool(is_lt || is_eq));
@@ -77,8 +90,8 @@ impl CompareBytecodeHandler {
             }
             let right = rv.into_ref();
             let left = lv.into_ref();
-            let l = player.get_datum(&left);
-            let rgt = player.get_datum(&right);
+            let l = &Self::cmp_value(player, &left);
+            let rgt = &Self::cmp_value(player, &right);
             let is_gt = datum_greater_than(l, rgt, &player.allocator)?;
             let is_eq = datum_equals(l, rgt, &player.allocator)?;
             let result_id = player.alloc_datum(datum_bool(is_gt || is_eq));
@@ -144,7 +157,7 @@ impl CompareBytecodeHandler {
             }
             let right = rv.into_ref();
             let left = lv.into_ref();
-            let is_eq = datum_equals(player.get_datum(&left), player.get_datum(&right), &player.allocator)?;
+            let is_eq = datum_equals(&Self::cmp_value(player, &left), &Self::cmp_value(player, &right), &player.allocator)?;
             let result_id = player.alloc_datum(datum_bool(!is_eq));
             player.scopes.get_mut(ctx.scope_ref).unwrap().stack.push(result_id);
             Ok(HandlerExecutionResult::Advance)
@@ -214,7 +227,7 @@ impl CompareBytecodeHandler {
             }
             let right = rv.into_ref();
             let left = lv.into_ref();
-            let is_eq = datum_equals(player.get_datum(&left), player.get_datum(&right), &player.allocator)?;
+            let is_eq = datum_equals(&Self::cmp_value(player, &left), &Self::cmp_value(player, &right), &player.allocator)?;
             let result_id = player.alloc_datum(datum_bool(is_eq));
             player.scopes.get_mut(ctx.scope_ref).unwrap().stack.push(result_id);
             Ok(HandlerExecutionResult::Advance)

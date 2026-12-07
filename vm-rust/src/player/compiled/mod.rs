@@ -304,8 +304,14 @@ fn ir_cmp(a: StackDatum, b: StackDatum, kind: u8) -> Result<StackDatum, ScriptEr
     }
     let (ar, br) = (a.into_ref(), b.into_ref());
     reserve_player_ref(|player| {
-        let l = player.get_datum(&ar);
-        let r = player.get_datum(&br);
+        // dates compare by their moment (see CompareBytecodeHandler::cmp_value)
+        let date_ms = |d: &Datum| match d {
+            Datum::DateRef(id) => player.date_objects.get(id).map(|o| Datum::Float(o.timestamp_ms as f64)),
+            _ => None,
+        };
+        let (l_date, r_date) = (date_ms(player.get_datum(&ar)), date_ms(player.get_datum(&br)));
+        let l = l_date.as_ref().unwrap_or_else(|| player.get_datum(&ar));
+        let r = r_date.as_ref().unwrap_or_else(|| player.get_datum(&br));
         let res = match kind {
             0 => datum_less_than(l, r, &player.allocator)?,
             1 => datum_less_than(l, r, &player.allocator)? || datum_equals(l, r, &player.allocator)?,

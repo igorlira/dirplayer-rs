@@ -129,6 +129,7 @@ features = [
   'HtmlAudioElement',
   'OfflineAudioContext',
   'AudioContextState',
+  'Storage',
   # WebGL2 features for GPU-accelerated rendering
   'WebGl2RenderingContext',
   'WebGlProgram',

@@ -27,7 +27,9 @@ pub fn is_xtra_registered(name: &str) -> bool {
         || name_lower == "openurl"
         || name_lower == "sysmenu"
         || name_lower == "budapi"
-        || name_lower == "leechprotectionremovalhelp";
+        || name_lower == "leechprotectionremovalhelp"
+        || super::printomatic::is_printomatic(&name_lower)
+        || super::mui::is_mui(&name_lower);
 }
 
 pub fn get_registered_xtra_names() -> Vec<String> {
@@ -40,6 +42,8 @@ pub fn get_registered_xtra_names() -> Vec<String> {
         "SysMenu".to_string(),
         "BudAPI".to_string(),
         "LeechProtectionRemovalHelp".to_string(),
+        "PrintOMatic_Lite".to_string(),
+        "Mui".to_string(),
     ];
     // Append any externally loaded xtras. Names are stored lowercased in
     // the external registry; we surface them as-is — Director treats
@@ -126,6 +130,12 @@ pub fn call_xtra_instance_handler(
         // means exactly the same thing as the bare global the README shows.
         "leechprotectionremovalhelp" if LeechProtectionXtra::has_handler(handler_name) => {
             return LeechProtectionXtra::call_handler(handler_name, args)
+        }
+        n if super::printomatic::is_printomatic(n) => {
+            return super::printomatic::call_instance_handler(handler_name, instance_id, args)
+        }
+        n if super::mui::is_mui(n) => {
+            return super::mui::call_instance_handler(handler_name, instance_id, args)
         }
         _ => Err(ScriptError::new(format!(
             "No handler {} found for xtra {} instance #{}",
@@ -220,6 +230,8 @@ pub fn create_xtra_instance(
         // an opaque instance id for parity with the real Xtras, but the id
         // is never consulted by any handler.
         "openurl" | "sysmenu" | "budapi" | "leechprotectionremovalhelp" => Ok(0),
+        n if super::printomatic::is_printomatic(n) => Ok(super::printomatic::create_instance()),
+        n if super::mui::is_mui(n) => Ok(1),
         _ => Err(ScriptError::new(format!("Xtra {} not found", xtra_name))),
     }
 }

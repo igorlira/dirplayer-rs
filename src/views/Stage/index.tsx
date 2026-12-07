@@ -306,6 +306,21 @@ export default function Stage({ showControls, enableGestures }: { showControls?:
     if (!outerWidth || !outerHeight) return;
     if (!userHasPannedRef.current) {
       if (stageWidth && stageHeight) {
+        // Opt-in for embedding pages (`window.__dirplayerFit = 'integer'`): start at the largest whole-number
+        // scale that fits the box, so a small stage fills it with crisp, unblurred pixels (K10k's Moodstats page).
+        // Ends as soon as the user zooms or pans, like the auto-centering here.
+        const fitMode = (typeof window !== 'undefined') ? (window as any).__dirplayerFit : undefined;
+        if (fitMode === 'integer') {
+          // whole DEVICE pixels per stage pixel (at 125% display scaling a CSS scale of 2 is 2.5 device pixels,
+          // which getEffectiveScale would snap down, leaving a margin inside the embed)
+          const dpr = window.devicePixelRatio || 1;
+          const room = Math.min(outerWidth / stageWidth, outerHeight / stageHeight);
+          const fit = Math.max(1, Math.floor(room * dpr + 0.02)) / dpr;  // tolerance: the box is the rounded embed size
+          if (fit !== scaleRef.current) {
+            scaleRef.current = fit;
+            setScale(fit);
+          }
+        }
         const es = getEffectiveScale(scaleRef.current);
         setPan({
           x: (outerWidth - stageWidth * es) / 2,

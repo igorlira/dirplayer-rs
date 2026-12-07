@@ -43,6 +43,41 @@ fn resolve_override_path(file_path: &str) -> Option<(String, String)> {
     })
 }
 
+/// Files a movie writes are kept in the browser's localStorage as well as in the in-memory virtual FS, so data a
+/// desktop application saved next to itself (Moodstats' data.xml) survives a page reload. Keyed by the movie's base
+/// URL and the file's own name; base64 so binary data survives.
+mod persist {
+    use base64::Engine;
+    fn key(name: &str) -> Option<String> {
+        let base = crate::player::reserve_player_ref(|player| player.net_manager.base_path.as_ref().map(|u| u.to_string()))?;
+        let file = name.rsplit(['\\', '/', ':']).next().unwrap_or(name).to_lowercase();
+        Some(format!("dirplayer.fileio|{}|{}", base, file))
+    }
+    #[cfg(target_arch = "wasm32")]
+    fn storage() -> Option<web_sys::Storage> { web_sys::window()?.local_storage().ok()? }
+    #[cfg(target_arch = "wasm32")]
+    pub fn get(name: &str) -> Option<Vec<u8>> {
+        let v = storage()?.get_item(&key(name)?).ok()??;
+        base64::engine::general_purpose::STANDARD.decode(v).ok()
+    }
+    #[cfg(target_arch = "wasm32")]
+    pub fn set(name: &str, data: &[u8]) {
+        if let (Some(s), Some(k)) = (storage(), key(name)) {
+            let _ = s.set_item(&k, &base64::engine::general_purpose::STANDARD.encode(data));
+        }
+    }
+    #[cfg(target_arch = "wasm32")]
+    pub fn remove(name: &str) {
+        if let (Some(s), Some(k)) = (storage(), key(name)) { let _ = s.remove_item(&k); }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn get(_name: &str) -> Option<Vec<u8>> { let _ = key; None }
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn set(_name: &str, _data: &[u8]) {}
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn remove(_name: &str) {}
+}
+
 /// FileIO Xtra instance — virtual in-memory file with read/write cursor.
 pub struct FileIoXtraInstance {
     /// Current file name (set by fileName or openFile/createFile)
@@ -200,6 +235,18 @@ impl FileIoXtraManager {
                     });
                 }
 
+                // A file this movie saved in an earlier visit (localStorage)
+                if let Some(data) = persist::get(&relative_name) {
+                    let manager = unsafe { FILEIO_XTRA_MANAGER_OPT.as_mut().unwrap() };
+                    manager.virtual_fs.insert(file_name.clone(), data.clone());
+                    let instance = manager.instances.get_mut(&instance_id).unwrap();
+                    instance.data = data;
+                    instance.is_open = true;
+                    return reserve_player_mut(|player| {
+                        Ok(player.alloc_datum(Datum::Void))
+                    });
+                }
+
                 // Fetch via net_manager and await completion
                 let task_id = reserve_player_mut(|player| {
                     player.net_manager.preload_net_thing(relative_name.clone())
@@ -295,7 +342,8 @@ impl FileIoXtraManager {
             "closefile" => {
                 let instance = manager.instances.get_mut(&instance_id).unwrap();
                 if instance.is_open && !instance.file_name.is_empty() {
-                    // Persist to virtual filesystem
+                    // Persist to virtual filesystem, and to localStorage across visits
+                    persist::set(&instance.file_name, &instance.data);
                     manager.virtual_fs.insert(
                         instance.file_name.clone(),
                         instance.data.clone(),
@@ -309,6 +357,7 @@ impl FileIoXtraManager {
             "delete" => {
                 let instance = manager.instances.get_mut(&instance_id).unwrap();
                 if !instance.file_name.is_empty() {
+                    persist::remove(&instance.file_name);
                     manager.virtual_fs.remove(&instance.file_name.clone());
                 }
                 Ok(DatumRef::Void)
