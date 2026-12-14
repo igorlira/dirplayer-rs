@@ -86,7 +86,6 @@ impl CastMemberRefHandlers {
     /// The cast index is encoded ZERO-based, so members of the first cast
     /// library encode to their bare position. That is what Director reports for
     /// a single-cast movie, and it is what keeps `member(x).number` comparable
-    #[allow(dead_code)]
     /// with `the memberNum of sprite N` — `memberNum` is the member's "position
     /// in its cast library" (spec) and so is always bare. Movies compare the two
     /// directly: snowcraft gates its whole snowball pool on
@@ -98,6 +97,7 @@ impl CastMemberRefHandlers {
     /// throwing a snowball did nothing — the thrower stuck on "R cock" forever.
     ///
     /// Multi-cast movies still get distinct values (cast 2 -> 0x10000 + n).
+    #[allow(dead_code)]
     pub fn get_cast_slot_number(cast_lib: u32, cast_member: u32) -> u32 {
         cast_lib.saturating_sub(1) << 16 | (cast_member & 0xFFFF)
     }
