@@ -147,7 +147,7 @@ pub fn now_ms() -> f64 {
 }
 
 /// Platform-specific operations implemented by each test harness.
-#[allow(unknown_lints, async_fn_in_public_trait)]
+#[allow(unknown_lints, async_fn_in_trait)]
 pub trait TestHarness {
     /// Resolve a relative asset path (e.g. "dcr_woodpecker/habbo.dcr") to
     /// the platform-appropriate location.
