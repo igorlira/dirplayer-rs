@@ -3111,7 +3111,6 @@ impl TextMemberHandlers {
                     Ok(())
                 },
             ),
-            ),
             "centerregpoint" => borrow_member_mut(
                 member_ref,
                 |_player| value.bool_value(),
