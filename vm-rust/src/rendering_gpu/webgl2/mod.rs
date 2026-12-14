@@ -22,7 +22,7 @@ use web_sys::{HtmlCanvasElement, WebGl2RenderingContext};
 use std::collections::HashMap;
 
 use crate::player::{
-    DirPlayer, bitmap::{bitmap::{Bitmap, PaletteRef, get_system_default_palette, resolve_color_ref}, drawing::CopyPixelsParams}, cast_lib::CastMemberRef, cast_member::CastMemberType, datum_ref::font::{GlyphPreference, get_glyph_preference, measure_text, measure_text_wrapped}, geometry::IntRect, handlers::datum_handlers::cast_member::font::{FontMemberHandlers, HtmlStyle, StyledSpan, TextAlignment}, score::{ScoreRef, get_concrete_sprite_render_rect as get_concrete_sprite_rect, get_sprite_at}, sprite::{ColorRef, is_skew_flip}, symbols::{builtin::BuiltInSymbol, symbol::Symbol}
+    DirPlayer, bitmap::{bitmap::{Bitmap, PaletteRef, get_system_default_palette, resolve_color_ref}, drawing::CopyPixelsParams}, cast_lib::CastMemberRef, cast_member::CastMemberType, font::{GlyphPreference, get_glyph_preference, measure_text, measure_text_wrapped}, geometry::IntRect, handlers::datum_handlers::cast_member::font::{FontMemberHandlers, HtmlStyle, StyledSpan, TextAlignment}, score::{ScoreRef, get_concrete_sprite_render_rect as get_concrete_sprite_rect, get_sprite_at}, sprite::{ColorRef, is_skew_flip}, symbols::{builtin::BuiltInSymbol, symbol::Symbol}
 };
 use crate::js_api::JsApi;
 use crate::rendering::{render_score_to_bitmap_with_offset, FilmLoopParentProps};

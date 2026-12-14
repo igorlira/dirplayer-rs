@@ -2,7 +2,7 @@ use crate::player::symbols::symbol::Symbol;
 use core::fmt;
 use std::fmt::Display;
 
-use crate::player::{handlers::datum_handlers::symbols::symbol_table::{SYMBOL_TABLE}};
+use crate::player::symbols::symbol_table::SYMBOL_TABLE;
 
 macro_rules! define_builtin_symbols {
     ( $( $keyword:literal => $variant:ident ),* $(,)? ) => {

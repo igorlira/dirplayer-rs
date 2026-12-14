@@ -4348,6 +4348,7 @@ mod shrink_sampling_tests {
 }
 
 mod ink_colour_tests {
+    use super::blend_pixel;
 
     const WHITE: (u8, u8, u8) = (255, 255, 255);
     const BLACK: (u8, u8, u8) = (0, 0, 0);

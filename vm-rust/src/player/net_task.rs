@@ -102,7 +102,7 @@ pub async fn fetch_net_task(
             opts.set_method("POST");
 
             if let Some(post_data) = &task.post_data {
-                opts.set_body(Some(&JsValue::from_str(post_data)));
+                opts.set_body(&JsValue::from_str(post_data));
             }
 
             // Set Content-Type to form-urlencoded so servers populate
