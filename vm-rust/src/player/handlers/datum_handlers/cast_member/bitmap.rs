@@ -2,7 +2,7 @@ use crate::{
     director::lingo::datum::Datum,
     js_api::JsApi,
     player::{
-        DirPlayer, ScriptError, bitmap::bitmap::{Bitmap, BuiltInPalette, PaletteRef}, cast_lib::CastMemberRef, cast_member::{BitmapMember, CastMemberType, Media}, handlers::datum_handlers::cast_member_ref::{CastMemberRefHandlers, borrow_member_mut, preloaded_task_bytes}, reserve_player_mut, symbols::{builtin::BuiltInSymbol, symbol::Symbol}
+        DirPlayer, ScriptError, bitmap::bitmap::{Bitmap, BuiltInPalette, PaletteRef}, cast_lib::CastMemberRef, cast_member::{CastMemberType, Media}, handlers::datum_handlers::cast_member_ref::{CastMemberRefHandlers, borrow_member_mut, preloaded_task_bytes}, reserve_player_mut, symbols::{builtin::BuiltInSymbol, symbol::Symbol}
     },
 };
 use num_traits::FromPrimitive;
@@ -449,7 +449,7 @@ mod tests {
     use super::*;
     use crate::player::{
         cast_lib::{CastLib, CastLibState},
-        cast_member::CastMember,
+        cast_member::{BitmapMember, CastMember},
         net_task::{HttpMethod, NetTask, NetTaskState},
         symbols::symbol_table::init_symbol_table,
         testing::{run_test, TestPlayer},
