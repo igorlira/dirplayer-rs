@@ -35,10 +35,6 @@ fn is_3d_member(datum: &DatumRef) -> Result<bool, ScriptError> {
     })
 }
 
-/// Bytes of an already-completed preload task for `url` — the
-/// `preloadNetThing(url)` → `member.fileName = url` pattern the Flash,
-/// Movie and Bitmap fileName setters all resolve through. `None` when
-/// the URL was never preloaded (or its task failed / came back empty).
 pub(crate) fn preloaded_task_bytes(player: &DirPlayer, url: &str) -> Option<Vec<u8>> {
     let id = player.net_manager.find_task_by_url(url)?;
     player

@@ -10,9 +10,6 @@ use num_traits::FromPrimitive;
 pub struct BitmapMemberHandlers {}
 
 impl BitmapMemberHandlers {
-    /// Decode image file bytes (PNG/JPG/GIF/BMP/...) to a 32-bit RGBA
-    /// `Bitmap`, sniffing the format from the header magic. The shared
-    /// decode half of `importFileInto` and the `fileName` setter.
     pub fn decode_image_bitmap(bytes: &[u8]) -> Option<(Bitmap, u16, u16)> {
         let img = image::load_from_memory(bytes).ok()?.to_rgba8();
         let (w, h) = (img.width() as u16, img.height() as u16);
@@ -118,12 +115,6 @@ impl BitmapMemberHandlers {
         prop: Symbol,
         value: Datum,
     ) -> Result<(), ScriptError> {
-        // `member.fileName = <path/url>` — linked bitmap (Director 11.5
-        // Scripting Dictionary), same preload-then-set pattern as the
-        // Flash/Movie setters: record the name, and swap in the decoded
-        // bytes when the URL's net task already completed. Never error —
-        // a loading handler assigning fileNames at 100% must finish
-        // (Downhill Madness' OnLoaded died here).
         if prop.eq_ignore_ascii_case("filename") || prop.eq_ignore_ascii_case("pathname") {
             let url = value.string_value()?;
             return reserve_player_mut(|player| {
@@ -456,7 +447,6 @@ mod tests {
     };
     use std::cell::RefCell;
 
-    /// 2x2 RGBA PNG (74 bytes).
     const PNG_2X2: &[u8] = &[
         0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
         0x52, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x02, 0x08, 0x06, 0x00, 0x00, 0x00, 0x72,

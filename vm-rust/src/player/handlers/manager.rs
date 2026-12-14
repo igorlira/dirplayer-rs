@@ -935,9 +935,6 @@ impl BuiltInHandlerManager {
             }
         };
 
-        // Phase 3 — decode to a 32-bit RGBA Bitmap (shared with the bitmap
-        // fileName setter). The decode path doesn't preserve original
-        // depth, which matches what `newMember(#bitmap)` initializes to.
         let Some((mut bitmap, w, h)) =
             crate::player::handlers::datum_handlers::cast_member::bitmap::BitmapMemberHandlers::decode_image_bitmap(&bytes)
         else {

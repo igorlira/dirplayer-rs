@@ -764,8 +764,6 @@ pub struct BitmapMember {
     pub script_id: u32,
     pub member_script_ref: Option<CastMemberRef>,
     pub info: BitmapInfo,
-    /// Linked file assigned via `member.fileName = <path/url>` (Director
-    /// 11.5 Scripting Dictionary: read/write). Empty until linked.
     pub file_name: String,
 }
 
