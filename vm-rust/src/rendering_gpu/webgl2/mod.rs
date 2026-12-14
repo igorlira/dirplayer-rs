@@ -1586,7 +1586,7 @@ impl WebGL2Renderer {
             // colour. The score's bgColor for such a sprite is whatever the
             // author left there, usually white, so a GIF with any other
             // background drew as a solid box.
-            let _bg_color = if crate::player::gif::is_gif_member(player, member_ref.cast_lib, member_ref.cast_member) {
+            let bg_color = if crate::player::gif::is_gif_member(player, member_ref.cast_lib, member_ref.cast_member) {
                 player.movie.cast_manager.find_member_by_ref(&member_ref)
                     .map(|m| m.bg_color.clone())
                     .unwrap_or_else(|| sprite.bg_color.clone())
