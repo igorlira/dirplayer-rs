@@ -8,7 +8,7 @@ use crate::{
         cast::CastDef, chunks::sound::SoundChunk, enums::{ScriptType, BitmapInfo, SoundInfo},
         file::{read_director_file_bytes, DirectorFile},
         lingo::{datum::Datum, script::ScriptContext},
-    }, js_api::JsApi, player::{cast_member::ScriptMember, ci_string::symbols::{builtin::BuiltInSymbol, symbol::Symbol}}, utils::{get_base_url, get_basename_no_extension, log_i}
+    }, js_api::JsApi, player::{cast_member::ScriptMember, symbols::{builtin::BuiltInSymbol, symbol::Symbol}}, utils::{get_base_url, get_basename_no_extension, log_i}
 };
 
 use super::{

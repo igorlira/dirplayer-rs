@@ -215,7 +215,7 @@ pub fn datum_equals(
             _ => false
         }),
 
-        (CursorRef(_a), o) | (o, CursorRef(a)) => Ok(match o {
+        (CursorRef(_a), o) | (o, CursorRef(_a)) => Ok(match o {
             // TODO: is equality based on value?
             _ => false
         }),
@@ -348,7 +348,7 @@ pub fn datum_equals(
             _ => false
         }),
 
-        (Media(_a), o) | (o, Media(a)) => Ok(match o {
+        (Media(_a), o) | (o, Media(_a)) => Ok(match o {
             // TODO: is equality based on value?
             _ => false
         }),

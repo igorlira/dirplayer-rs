@@ -3250,10 +3250,9 @@ impl SoundChannel {
         let blob_parts = js_sys::Array::new();
         blob_parts.push(&uint8_array);
 
-        let blob = Blob::new_with_u8_array_sequence_and_options(
-            &blob_parts,
-            web_sys::BlobPropertyBag::new().set_type("audio/mpeg"),
-        )?;
+        let mut blob_options = web_sys::BlobPropertyBag::new();
+        blob_options.set_type("audio/mpeg");
+        let blob = Blob::new_with_u8_array_sequence_and_options(&blob_parts, &blob_options)?;
 
         debug!("✅ Blob created: {} bytes", blob.size());
 

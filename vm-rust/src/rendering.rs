@@ -3423,6 +3423,7 @@ impl PlayerCanvasRenderer {
         }
     }
 
+    #[allow(deprecated)]
     pub fn draw_frame(&mut self, player: &mut DirPlayer) {
         // Sync persistent Transform3d datums → node_transforms for in-place mutations
         // (e.g. model.transform.position = vector(...) used by overlay/HUD scripts)
@@ -3560,7 +3561,7 @@ impl PlayerCanvasRenderer {
             bitmap.width.into(),
             bitmap.height.into(),
         );
-        self.ctx2d.set_fill_style_with_str("white");
+        self.ctx2d.set_fill_style(&safe_js_string("white"));
         match image_data {
             Ok(image_data) => {
                 self.ctx2d.put_image_data(&image_data, 0.0, 0.0).unwrap();
