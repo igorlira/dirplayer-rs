@@ -98,7 +98,7 @@ impl DateDatumHandlers {
                         ));
                     }
                     let year = player.get_datum(&args[0]).int_value()?;
-                    let mut js_date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(
+                    let js_date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(
                         date_obj.timestamp_ms as f64,
                     ));
                     js_date.set_full_year(year as u32);
@@ -115,7 +115,7 @@ impl DateDatumHandlers {
                         ));
                     }
                     let year_offset = player.get_datum(&args[0]).int_value()?;
-                    let mut js_date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(
+                    let js_date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(
                         date_obj.timestamp_ms as f64,
                     ));
                     js_date.set_full_year((year_offset + 1900) as u32);
@@ -131,7 +131,7 @@ impl DateDatumHandlers {
                         ));
                     }
                     let month = player.get_datum(&args[0]).int_value()?;
-                    let mut js_date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(
+                    let js_date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(
                         date_obj.timestamp_ms as f64,
                     ));
                     js_date.set_month(month as u32);
@@ -147,7 +147,7 @@ impl DateDatumHandlers {
                         ));
                     }
                     let date = player.get_datum(&args[0]).int_value()?;
-                    let mut js_date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(
+                    let js_date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(
                         date_obj.timestamp_ms as f64,
                     ));
                     js_date.set_date(date as u32);
@@ -163,7 +163,7 @@ impl DateDatumHandlers {
                         ));
                     }
                     let hours = player.get_datum(&args[0]).int_value()?;
-                    let mut js_date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(
+                    let js_date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(
                         date_obj.timestamp_ms as f64,
                     ));
                     js_date.set_hours(hours as u32);
@@ -179,7 +179,7 @@ impl DateDatumHandlers {
                         ));
                     }
                     let minutes = player.get_datum(&args[0]).int_value()?;
-                    let mut js_date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(
+                    let js_date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(
                         date_obj.timestamp_ms as f64,
                     ));
                     js_date.set_minutes(minutes as u32);
@@ -195,7 +195,7 @@ impl DateDatumHandlers {
                         ));
                     }
                     let seconds = player.get_datum(&args[0]).int_value()?;
-                    let mut js_date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(
+                    let js_date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(
                         date_obj.timestamp_ms as f64,
                     ));
                     js_date.set_seconds(seconds as u32);
@@ -265,7 +265,7 @@ impl DateDatumHandlers {
             .date_objects
             .get(&date_id)
             .ok_or_else(|| ScriptError::new(format!("Date object {} not found", date_id)))?;
-        let mut js_date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(
+        let js_date = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(
             date_obj.timestamp_ms as f64,
         ));
         let value_datum = player.get_datum(value);

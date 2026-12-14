@@ -8,7 +8,7 @@ use crate::{
         lingo::datum::Datum,
     },
     player::{
-        Score, Sprite, bitmap::bitmap::{PaletteRef, BuiltInPalette, get_system_default_palette}, font::{BitmapFont, bitmap_font_copy_char}, geometry::IntRect, reserve_player_mut, sprite::{ColorRef, is_skew_flip}, symbols::builtin::BuiltInSymbol
+        Score, Sprite, bitmap::bitmap::{PaletteRef, BuiltInPalette, get_system_default_palette}, font::{BitmapFont, bitmap_font_copy_char}, geometry::IntRect, sprite::{ColorRef, is_skew_flip}, symbols::builtin::BuiltInSymbol
     },
 };
 
@@ -1648,6 +1648,7 @@ impl Bitmap {
     }
 
     /// Scanline fill a polygon defined by a list of points.
+    #[allow(dead_code)]
     fn scanline_fill_polygon(
         &mut self,
         points: &[(f32, f32)],
@@ -2232,13 +2233,13 @@ impl Bitmap {
         let src_left_f = src_rect.left as f64;
         let src_top_f = src_rect.top as f64;
 
-        let mut sprite_num = 0;
+        let mut _sprite_num = 0;
 
         // ----------------------------------------------------------
         // Calculate sprite rotation pivot (registration point)
         // ----------------------------------------------------------
         let (center_x, center_y) = if let Some(sprite) = params.sprite {
-            sprite_num = sprite.number;
+            _sprite_num = sprite.number;
             // Rotate around the sprite's registration point (locH, locV)
             (sprite.loc_h as f64, sprite.loc_v as f64)
         } else {
@@ -4347,10 +4348,13 @@ mod shrink_sampling_tests {
     }
 }
 
+#[cfg(test)]
 mod ink_colour_tests {
     use super::blend_pixel;
 
+    #[allow(dead_code)]
     const WHITE: (u8, u8, u8) = (255, 255, 255);
+    #[allow(dead_code)]
     const BLACK: (u8, u8, u8) = (0, 0, 0);
 
     #[test]

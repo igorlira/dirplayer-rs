@@ -2,7 +2,6 @@ use binary_reader::{BinaryReader, Endian};
 
 use log::debug;
 use wasm_bindgen::JsValue;
-use web_sys::console;
 
 use js_sys::Float32Array;
 

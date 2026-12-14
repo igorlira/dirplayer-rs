@@ -1729,11 +1729,11 @@ impl Shockwave3dObjectDatumHandlers {
                                             };
                                             ov.source_texture_lower = ov.source_texture;
                                         },
-                                        "loc" => { if let Some(v) = loc_vals { ov.loc = v; } },
+                                        "loc" => if let Some(v) = loc_vals { ov.loc = v; },
                                         "blend" => ov.blend = value.to_float().unwrap_or(100.0),
                                         "scale" => ov.scale = value.to_float().unwrap_or(1.0),
                                         "rotation" => ov.rotation = value.to_float().unwrap_or(0.0),
-                                        "regPoint" => { if let Some(v) = reg_vals { ov.reg_point = v; } },
+                                        "regPoint" => if let Some(v) = reg_vals { ov.reg_point = v; },
                                         _ => {},
                                     })
                                 }
@@ -3032,7 +3032,7 @@ impl Shockwave3dObjectDatumHandlers {
                                     // Walk parent chain
                                     let mut result = local;
                                     let mut current_parent = node.parent_name.clone();
-                                    let mut depth = 0u32;
+                                    let mut _depth = 0u32;
                                     // Hoisted: `Symbol::from_str("world")` in the
                                     // loop condition ran a `to_lowercase()`
                                     // allocation plus an interner lookup on EVERY
@@ -3044,7 +3044,7 @@ impl Shockwave3dObjectDatumHandlers {
                                             let pt = get_node_transform(player, &member_ref, pn.name);
                                             result = mat4_mul_f32(&pt, &result);
                                             current_parent = pn.parent_name.clone();
-                                            depth += 1;
+                                            _depth += 1;
                                         } else { break; }
                                     }
                                     result
@@ -4199,9 +4199,9 @@ impl Shockwave3dObjectDatumHandlers {
                                     let vy = world_pt[1] - cam_t[13];
                                     let vz = world_pt[2] - cam_t[14];
                                     // Perspective divide
-                                    let depth = (cam_t[8]*vx + cam_t[9]*vy + cam_t[10]*vz).abs().max(0.01);
-                                    let ndx = (cam_t[0]*vx + cam_t[1]*vy + cam_t[2]*vz) / depth;
-                                    let ndy = (cam_t[4]*vx + cam_t[5]*vy + cam_t[6]*vz) / depth;
+                                    let _depth = (cam_t[8]*vx + cam_t[9]*vy + cam_t[10]*vz).abs().max(0.01);
+                                    let ndx = (cam_t[0]*vx + cam_t[1]*vy + cam_t[2]*vz) / _depth;
+                                    let ndy = (cam_t[4]*vx + cam_t[5]*vy + cam_t[6]*vz) / _depth;
                                     // NDC to screen: center of viewport + NDC offset
                                     (vw * 0.5 + ndx * vw * 0.5, vh * 0.5 - ndy * vh * 0.5)
                                 } else {
@@ -4609,7 +4609,6 @@ impl Shockwave3dObjectDatumHandlers {
                                     }
                                 }
                                 // Fall through to model resource bindings
-                                use crate::director::chunks::w3d::types::W3dNodeType;
                                 let mut shader_names: Vec<Symbol> = Vec::new();
 
                                 let node = scene.nodes.iter().find(|n| n.name == s3d_ref.name);
@@ -5451,7 +5450,7 @@ impl Shockwave3dObjectDatumHandlers {
                     };
                     // Get camera transform
                     let cam_transform = get_node_transform(player, &member_ref, s3d_ref.name);
-                    let cam_pos = [cam_transform[12], cam_transform[13], cam_transform[14]];
+                    let _cam_pos = [cam_transform[12], cam_transform[13], cam_transform[14]];
                     let view_matrix = invert_transform_f32(&cam_transform);
                     // Get viewport size from sprite (default 320x240)
                     let vw = player.movie.rect.width() as f32;

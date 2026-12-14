@@ -1,4 +1,3 @@
-use std::collections::VecDeque;
 
 use log::debug;
 
@@ -34,6 +33,15 @@ fn is_3d_member(datum: &DatumRef) -> Result<bool, ScriptError> {
         Ok(player.movie.cast_manager.find_member_by_ref(&r)
             .map_or(false, |m| m.member_type.as_shockwave3d().is_some()))
     })
+}
+
+pub(crate) fn preloaded_task_bytes(player: &DirPlayer, url: &str) -> Option<Vec<u8>> {
+    let id = player.net_manager.find_task_by_url(url)?;
+    player
+        .net_manager
+        .get_task_result(Some(id))?
+        .ok()
+        .filter(|b| !b.is_empty())
 }
 
 fn is_havok_member(datum: &DatumRef) -> Result<bool, ScriptError> {
@@ -74,6 +82,7 @@ where
     })
 }
 
+#[allow(dead_code)]
 fn get_text_member_line_height(text_data: &TextMember) -> u16 {
     return text_data.font_size + 3; // TODO: Implement text line height
 }
@@ -98,6 +107,7 @@ impl CastMemberRefHandlers {
     /// throwing a snowball did nothing — the thrower stuck on "R cock" forever.
     ///
     /// Multi-cast movies still get distinct values (cast 2 -> 0x10000 + n).
+    #[allow(dead_code)]
     pub fn get_cast_slot_number(cast_lib: u32, cast_member: u32) -> u32 {
         cast_lib.saturating_sub(1) << 16 | (cast_member & 0xFFFF)
     }
@@ -759,7 +769,7 @@ impl CastMemberRefHandlers {
     }
 
     fn get_invalid_member_prop(
-        player: &mut DirPlayer,
+        _player: &mut DirPlayer,
         member_ref: &CastMemberRef,
         prop: Symbol,
     ) -> Result<Datum, ScriptError> {
@@ -1350,20 +1360,13 @@ impl CastMemberRefHandlers {
                 if prop.eq_ignore_ascii_case("filename") || prop.eq_ignore_ascii_case("pathname") {
                     let url = value.string_value()?;
                     return reserve_player_mut(|player| {
-                        let bytes = player
-                            .net_manager
-                            .find_task_by_url(&url)
-                            .and_then(|id| player.net_manager.get_task_result(Some(id)))
-                            .and_then(|r| r.ok());
-                        if let Some(bytes) = bytes {
-                            if !bytes.is_empty() {
-                                if let Some(cm) =
-                                    player.movie.cast_manager.find_member_by_ref_mut(member_ref)
-                                {
-                                    if let CastMemberType::Flash(flash) = &mut cm.member_type {
-                                        flash.data = bytes;
-                                        flash.flash_info = None;
-                                    }
+                        if let Some(bytes) = preloaded_task_bytes(player, &url) {
+                            if let Some(cm) =
+                                player.movie.cast_manager.find_member_by_ref_mut(member_ref)
+                            {
+                                if let CastMemberType::Flash(flash) = &mut cm.member_type {
+                                    flash.data = bytes;
+                                    flash.flash_info = None;
                                 }
                             }
                         }
@@ -1386,17 +1389,11 @@ impl CastMemberRefHandlers {
                     let url = value.string_value()?;
                     return reserve_player_mut(|player| {
                         let captured: Option<(std::rc::Rc<Vec<u8>>, String)> =
-                            player.net_manager.find_task_by_url(&url).and_then(|id| {
-                                let bytes = player
-                                    .net_manager
-                                    .get_task_result(Some(id))
-                                    .and_then(|r| r.ok())?;
-                                if bytes.is_empty() {
-                                    return None;
-                                }
+                            preloaded_task_bytes(player, &url).and_then(|bytes| {
                                 let base_url = player
                                     .net_manager
-                                    .get_task(id)
+                                    .find_task_by_url(&url)
+                                    .and_then(|id| player.net_manager.get_task(id))
                                     .map(|task| crate::utils::get_base_url(&task.resolved_url).to_string())
                                     .unwrap_or_default();
                                 Some((std::rc::Rc::new(bytes), base_url))

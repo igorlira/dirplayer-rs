@@ -167,6 +167,7 @@ impl MediaChunk {
     }
 
     // Helper to extract sample rate from MP3 frame header
+    #[allow(dead_code)]
     fn get_mp3_sample_rate(frame_header: &[u8]) -> Option<u32> {
         if frame_header.len() < 4 {
             return None;

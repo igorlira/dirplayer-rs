@@ -199,7 +199,7 @@ fn face_region(
 ) {
     let mut k_ppe = [0.0f64; 3];
     let (mut f_lsqr, f_inv);
-    let (mut f_tmp, mut f_param, mut f_t, mut f_delta);
+    let (mut f_tmp, f_param, f_t, f_delta);
 
     k_ppe[i1] = rk_pnt[i1] + extents[i1];
     k_ppe[i2] = rk_pnt[i2] + extents[i2];

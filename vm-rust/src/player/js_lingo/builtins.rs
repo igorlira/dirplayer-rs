@@ -17,7 +17,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use super::interpreter::JsRuntime;
-use super::value::{JsArray, JsError, JsObject, JsValue, NativeFn};
+use super::value::{JsError, JsObject, JsValue, NativeFn};
 
 /// Install the entire stdlib subset. Called by JsRuntime::with_stdlib().
 pub fn install(rt: &JsRuntime) {

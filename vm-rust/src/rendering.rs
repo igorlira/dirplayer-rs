@@ -5,8 +5,6 @@ use std::{
     rc::Rc,
 };
 
-use async_std::task::spawn_local;
-use chrono::Local;
 use itertools::Itertools;
 use log::{debug, warn};
 use wasm_bindgen::{prelude::*, Clamped};
@@ -29,7 +27,7 @@ use crate::{
         score::{
             get_concrete_sprite_rect, get_score, get_score_sprite, get_sprite_at, ScoreRef,
         },
-        sprite::{ColorRef, CursorRef, Sprite},
+        sprite::{ColorRef, Sprite},
         DirPlayer, PLAYER_OPT,
     },
 };
@@ -1276,7 +1274,7 @@ fn render_filmloop_from_channel_data(
                 // applies to the composited filmloop bitmap as a whole (at
                 // the stage layer), it does NOT cascade down to override
                 // individual child inks.
-                let (mut ink, sprite_color, sprite_bg_color) = {
+                let (ink, sprite_color, sprite_bg_color) = {
                     let (fg, bg) = resolve_filmloop_child_colors(&data);
                     // Mask off bit 7 (stretch flag) from the ink byte.
                     ((data.ink as u32) & 0x3F, fg, bg)
@@ -2046,7 +2044,7 @@ pub fn render_score_to_bitmap_with_offset(
                 // colour. The score's bgColor for such a sprite is whatever
                 // the author left there, usually white, so a GIF with any
                 // other background drew as a solid box. Prefer the member's.
-                let bg_color = match sprite.member.as_ref() {
+                let _bg_color = match sprite.member.as_ref() {
                     Some(m) if crate::player::gif::is_gif_member(player, m.cast_lib, m.cast_member) => {
                         player.movie.cast_manager.find_member_by_ref(m)
                             .map(|mem| mem.bg_color.clone())
@@ -2070,31 +2068,31 @@ pub fn render_score_to_bitmap_with_offset(
                     None
                 };
 
-                let mut src_rect = IntRect::from(0, 0, 0, 0);
+                let mut _src_rect = IntRect::from(0, 0, 0, 0);
 
                 let mut option = 0;
 
                 if sprite.has_size_tweened || sprite.has_size_changed {
-                    src_rect = IntRect::from(0, 0, src_bitmap.width as i32, src_bitmap.height as i32);
+                    _src_rect = IntRect::from(0, 0, src_bitmap.width as i32, src_bitmap.height as i32);
                 } else if sprite.width > player.movie.rect.width() && sprite.height >  player.movie.rect.height() {
                     // sprite dimensions > movie dimensions
-                    src_rect = IntRect::from(0, 0, bitmap_member.info.width as i32, bitmap_member.info.height as i32);
+                    _src_rect = IntRect::from(0, 0, bitmap_member.info.width as i32, bitmap_member.info.height as i32);
                     option = 1;
                 } else if bitmap_member.info.width == 0 && bitmap_member.info.height == 0 {
                     // bitmap dimensions are 0
-                    src_rect = IntRect::from(0, 0, sprite.width as i32, sprite.height as i32);
+                    _src_rect = IntRect::from(0, 0, sprite.width as i32, sprite.height as i32);
                     option = 2;
                 } else if i32::from(bitmap_member.info.width) < sprite.width && i32::from(bitmap_member.info.height) < sprite.height || 
                     i32::from(bitmap_member.info.width) > sprite.width && i32::from(bitmap_member.info.height) > sprite.height {
                     // bitmap dimensions are < than sprite dimensions OR bitmap dimensions are > than sprite dimensions
-                    src_rect = IntRect::from(0, 0, bitmap_member.info.width as i32, bitmap_member.info.height as i32);
+                    _src_rect = IntRect::from(0, 0, bitmap_member.info.width as i32, bitmap_member.info.height as i32);
                     option = 3;
                 } else if sprite.width > i32::from(bitmap_member.info.width) || sprite.height > i32::from(bitmap_member.info.height) {
                     // sprite dimensions > bitmap dimensions
-                    src_rect = IntRect::from(0, 0, bitmap_member.info.width as i32, bitmap_member.info.height as i32);
+                    _src_rect = IntRect::from(0, 0, bitmap_member.info.width as i32, bitmap_member.info.height as i32);
                     option = 4;
                 } else {
-                    src_rect = IntRect::from(0, 0, sprite.width as i32, sprite.height as i32);
+                    _src_rect = IntRect::from(0, 0, sprite.width as i32, sprite.height as i32);
                     option = 5;
                 }
 
@@ -2157,14 +2155,14 @@ pub fn render_score_to_bitmap_with_offset(
                     bitmap_member.info.width,
                     bitmap_member.info.height,
                     option,
-                    src_rect
+                    _src_rect
                 );
 
                 bitmap.copy_pixels_with_params(
                     &palettes,
                     &src_bitmap,
                     dst_rect,
-                    src_rect,
+                    _src_rect,
                     &params,
                 );
             }
@@ -3157,7 +3155,7 @@ pub fn render_score_to_bitmap_with_offset(
 
                     let src_bitmap = player.bitmap_manager.get_bitmap(bitmap_ref);
                     if let Some(src_bitmap) = src_bitmap {
-                        let src_rect = IntRect::from(0, 0, src_bitmap.width as i32, src_bitmap.height as i32);
+                        let _src_rect = IntRect::from(0, 0, src_bitmap.width as i32, src_bitmap.height as i32);
                         // Apply flipH/flipV by inverting the dst_rect (left↔right,
                         // top↔bottom) so copy_pixels mirrors the content — the same
                         // way the bitmap path does it. get_concrete_sprite_rect
@@ -3194,7 +3192,7 @@ pub fn render_score_to_bitmap_with_offset(
                             &palettes,
                             src_bitmap,
                             dst_rect,
-                            src_rect,
+                            _src_rect,
                             &params,
                         );
                     }
@@ -3425,6 +3423,7 @@ impl PlayerCanvasRenderer {
         }
     }
 
+    #[allow(deprecated)]
     pub fn draw_frame(&mut self, player: &mut DirPlayer) {
         // Sync persistent Transform3d datums → node_transforms for in-place mutations
         // (e.g. model.transform.position = vector(...) used by overlay/HUD scripts)

@@ -1,4 +1,3 @@
-use async_recursion::async_recursion;
 
 use crate::{
     director::{
@@ -9,7 +8,7 @@ use crate::{
         HandlerExecutionResult, PLAYER_OPT, ScriptError, bytecode::{
             arithmetics::ArithmeticsBytecodeHandler, flow_control::FlowControlBytecodeHandler,
             stack::StackBytecodeHandler,
-        }, reserve_player_mut, scope::ScopeRef, script::Script, symbols::symbol::Symbol, trace_output
+        }, scope::ScopeRef, script::Script, symbols::symbol::Symbol
     },
 };
 
@@ -69,6 +68,7 @@ impl ExecutionHistory {
     }
 
     #[inline(always)]
+    #[allow(dead_code)]
     fn push(&mut self, entry: ExecutionHistoryEntry) {
         self.entries[self.write_index] = entry;
         self.write_index = (self.write_index + 1) % EXECUTION_HISTORY_SIZE;
@@ -93,6 +93,7 @@ impl ExecutionHistory {
 
 /// Records a bytecode execution to the history (lightweight - no string allocation)
 #[inline(always)]
+#[allow(dead_code)]
 fn record_execution(
     opcode_u16: u16,
     bytecode_pos: u32,
@@ -258,7 +259,6 @@ impl StaticBytecodeHandlerManager {
             OpCode::PushFloat32 => StackBytecodeHandler::push_f32(ctx),
             OpCode::Mul => ArithmeticsBytecodeHandler::mul(ctx),
             OpCode::PushChunkVarRef => StackBytecodeHandler::push_chunk_var_ref(ctx),
-            OpCode::PushVarRef => StackBytecodeHandler::push_var_ref(ctx),
             OpCode::DeleteChunk => StringBytecodeHandler::delete_chunk(ctx),
             OpCode::GetTopLevelProp => GetSetBytecodeHandler::get_top_level_prop(ctx),
             OpCode::PutChunk => StringBytecodeHandler::put_chunk(ctx),
@@ -381,12 +381,12 @@ pub async fn player_execute_bytecode<'a>(
     ctx: &BytecodeHandlerContext,
 ) -> Result<HandlerExecutionResult, ScriptError> {
     // let (opcode, bytecode_text, should_trace) = {
-    let (opcode, should_trace) = {
+    let (opcode, _should_trace) = {
         let player = unsafe { crate::player::player_ref() };
         let scope = player.scopes.get(ctx.scope_ref).unwrap();
 
         let handler = unsafe { &*ctx.handler_def_ptr };
-        let script = unsafe { &*ctx.script_ptr };
+        let _script = unsafe { &*ctx.script_ptr };
         if scope.bytecode_index >= handler.bytecode_array.len() {
             return Ok(HandlerExecutionResult::Stop);
         }

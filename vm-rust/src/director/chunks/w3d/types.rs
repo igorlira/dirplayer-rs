@@ -531,7 +531,7 @@ impl W3dScene {
 
         // Export each CLOD resource as a part (like C# WriteAssembledPart)
         for (resource_name, meshes) in &self.clod_meshes {
-            let safe_name = resource_name.as_str().replace(' ', "_");
+            let _safe_name = resource_name.as_str().replace(' ', "_");
             let world_transform = self.find_transform_for_resource(*resource_name);
             let mat_name = self.resolve_material_for_resource(*resource_name);
 
@@ -613,7 +613,7 @@ impl W3dScene {
             let has_tc = !texcoords.is_empty();
             let pos_count = positions.len() as u32;
             let tc_count = texcoords.len() as u32;
-            let res_info = self.model_resources.get(resource_name);
+            let _res_info = self.model_resources.get(resource_name);
 
             for (mesh_idx, (_, faces)) in mesh_face_groups.iter().enumerate() {
                 obj.push_str(&format!("\no mesh_{}\ng mesh_{}\n", mesh_idx, mesh_idx));
@@ -719,7 +719,7 @@ impl W3dScene {
     }
 
     /// Export MTL file matching C# W3DParser format.
-    pub fn export_mtl(&self, mtl_name: &str) -> String {
+    pub fn export_mtl(&self, _mtl_name: &str) -> String {
         let mut mtl = String::new();
         mtl.push_str("# W3D materials\n");
 

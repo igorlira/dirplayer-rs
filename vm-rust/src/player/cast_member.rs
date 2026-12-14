@@ -673,6 +673,7 @@ impl TextMember {
     /// The mesh front-face normal is (0,0,-1) and edge normals are inverted
     /// (top edge = (0,-1,0), etc.) because of face winding conventions.
     /// L (surface-to-light) must have matching signs for dot(N,L)>0.
+    #[allow(dead_code)]
     pub(crate) fn directional_preset_to_transform(preset: u32) -> [f32; 16] {
         // L direction: x component from left/right, y from top/bottom, z always -1 for front face
         let (lx, ly): (f32, f32) = match preset {
@@ -763,6 +764,7 @@ pub struct BitmapMember {
     pub script_id: u32,
     pub member_script_ref: Option<CastMemberRef>,
     pub info: BitmapInfo,
+    pub file_name: String,
 }
 
 #[derive(Clone, Debug)]
@@ -3380,6 +3382,7 @@ fn decode_rte2_bitmap(data: &[u8], fg: (u8, u8, u8)) -> Option<(u16, u16, Vec<u8
     Some((w as u16, h as u16, rgba))
 }
 
+#[allow(dead_code)]
 impl CastMember {
     fn chunk_type_name(c: &Chunk) -> &'static str {
         match c {
@@ -3475,7 +3478,7 @@ impl CastMember {
                 sc.set_metadata(m.sample_rate, 1, if m.is_compressed { 0 } else { 16 });
                 Some(sc)
             }
-            Chunk::CastMember(cm) => {
+            Chunk::CastMember(_cm) => {
                 // CastMemberChunk has no children; nothing to recurse
                 None
             }
@@ -4578,6 +4581,7 @@ impl CastMember {
                             script_id: 0,
                             member_script_ref: None,
                             info,
+                            file_name: String::new(),
                         }),
                         color: ColorRef::PaletteIndex(255),
                         bg_color: bg,
@@ -5625,9 +5629,9 @@ impl CastMember {
             }
             MemberType::Script => {
                 let member_info = chunk.member_info.as_ref().unwrap();
-                let mut script_id = member_info.header.script_id;
+                let script_id = member_info.header.script_id;
                 let script_type = chunk.specific_data.script_type().unwrap();
-                let has_script = lctx.as_ref()
+                let _has_script = lctx.as_ref()
                     .map(|ctx| ctx.scripts.contains_key(&script_id))
                     .unwrap_or(false);
 
@@ -5998,7 +6002,7 @@ impl CastMember {
                     .unwrap_or(0);
                 
                 let behavior_script_ref = if script_id > 0 {
-                    let script_chunk = &lctx.as_ref().unwrap().scripts[&script_id];
+                    let _script_chunk = &lctx.as_ref().unwrap().scripts[&script_id];
 
                     // Create the behavior script reference
                     Some(CastMemberRef {
@@ -6099,6 +6103,7 @@ impl CastMember {
                     script_id,
                     member_script_ref: behavior_script_ref,
                     info: bitmap_info.clone(),
+                    file_name: String::new(),
                 })
             }
             MemberType::Palette => {
@@ -6570,6 +6575,7 @@ impl CastMember {
                         script_id,
                         member_script_ref,
                         info,
+                        file_name: String::new(),
                     })
                 } else {
                     // No decodable RTE2 — fall back to a TextMember from RTE1

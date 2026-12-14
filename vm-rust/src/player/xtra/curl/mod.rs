@@ -54,7 +54,8 @@ mod opt {
 }
 
 #[derive(Clone)]
-struct CurlInstance {
+pub struct CurlInstance {
+    #[allow(dead_code)]
     auto_detach: bool,
     url: String,
     method: String,
@@ -484,7 +485,7 @@ async fn perform_fetch(instance: &CurlInstance) -> (i32, Vec<u8>, String) {
     };
 
     let method = instance.effective_method();
-    let mut init = web_sys::RequestInit::new();
+    let init = web_sys::RequestInit::new();
     init.set_method(&method);
     init.set_mode(web_sys::RequestMode::Cors);
 

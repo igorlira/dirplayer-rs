@@ -8,7 +8,6 @@
 // args at entry, JS→Director-builtin calls coerce at the call site.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::fmt;
 use std::rc::Rc;
 

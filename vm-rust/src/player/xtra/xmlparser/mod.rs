@@ -304,6 +304,7 @@ impl XmlParserXtraInstance {
         player.alloc_datum(prop_list)
     }
 
+    #[allow(dead_code)]
     fn text_node_to_prop_list(text: &str) -> Result<DatumRef, ScriptError> {
         reserve_player_mut(|player| {
             Ok(Self::text_node_to_prop_list_inner(player, text))

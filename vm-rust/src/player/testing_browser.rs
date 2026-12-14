@@ -220,6 +220,7 @@ impl BrowserTestPlayer {
     }
 
     /// Sleep for the given number of milliseconds.
+    #[allow(dead_code)]
     async fn sleep_ms(ms: u32) {
         let promise = js_sys::Promise::new(&mut |resolve, _| {
             web_sys::window().unwrap()
@@ -342,7 +343,7 @@ impl TestHarness for BrowserTestPlayer {
     }
 
     fn snapshot_stage(&self) -> SnapshotOutput {
-        use crate::rendering::{RENDERER_LOCK, with_renderer_mut};
+        use crate::rendering::{with_renderer_mut};
         use crate::rendering_gpu::Renderer;
 
         Self::ensure_renderer();

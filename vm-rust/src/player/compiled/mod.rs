@@ -514,6 +514,7 @@ pub fn run_handler_stub_zeroed(
 /// two halves of the prologue — deriving the pointer, and `ensure_locals` —
 /// against each other and against neither. Callers outside the bench should use
 /// `run_handler_resumable`.
+#[allow(unused_unsafe)]
 pub fn run_handler_resumable_ptr(
     compiled: &CompiledHandler,
     scope_ptr: *mut crate::player::scope::Scope,

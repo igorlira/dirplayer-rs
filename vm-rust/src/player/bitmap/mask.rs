@@ -70,7 +70,7 @@ impl BitmapMask {
 }
 
 impl Bitmap {
-    pub fn get_mask(&self, palettes: &PaletteMap, bg_color: &ColorRef) -> BitmapMask {
+    pub fn get_mask(&self, _palettes: &PaletteMap, bg_color: &ColorRef) -> BitmapMask {
         let mut mask = BitmapMask::new(self.width, self.height, false);
         for y in 0..self.height {
             for x in 0..self.width {
@@ -81,7 +81,7 @@ impl Bitmap {
         mask
     }
 
-    pub fn create_matte_text(&mut self, palettes: &PaletteMap) {
+    pub fn create_matte_text(&mut self, _palettes: &PaletteMap) {
         let bg_color = &self.get_bg_color_ref();
 
         // Create matte: true for content (opaque), false for background (transparent)

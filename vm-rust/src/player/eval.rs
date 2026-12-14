@@ -558,6 +558,7 @@ pub fn eval_lingo_pair_static(pair: Pair<Rule>) -> Result<DatumRef, ScriptError>
     }
 }
 
+#[allow(dead_code)]
 fn parse_number_value(pair: Pair<Rule>) -> Result<f64, ScriptError> {
     match pair.as_rule() {
         Rule::number_int => {
@@ -582,7 +583,6 @@ fn current_do_receiver_with_prop(
     ident_name: &str,
 ) -> Option<crate::player::script_ref::ScriptInstanceRef> {
     use crate::player::allocator::ScriptInstanceAllocatorTrait;
-    use crate::player::ci_string::CiStr;
 
     if player.scope_count == 0 || (player.scope_count as usize) > player.scopes.len() {
         return None;
@@ -1307,7 +1307,7 @@ pub fn parse_lingo_rule_runtime(
             Ok(LingoExpr::PutDisplay(Box::new(value_expr)))
         }
         Rule::put_display_multi => {
-            let mut inner = pair.into_inner();
+            let inner = pair.into_inner();
             let mut exprs = vec![];
             for expr_pair in inner {
                 let expr = parse_lingo_expr_runtime(expr_pair.into_inner(), pratt)?;
@@ -1481,7 +1481,7 @@ pub fn parse_lingo_rule_runtime(
             Ok(LingoExpr::ObjProp(Box::new(obj_expr), prop_name))
         }
         Rule::parens_list => {
-            let mut inner = pair.into_inner();
+            let inner = pair.into_inner();
             let mut exprs = vec![];
             for expr_pair in inner {
                 let expr = parse_lingo_expr_runtime(expr_pair.into_inner(), pratt)?;
@@ -2242,7 +2242,7 @@ pub async fn eval_lingo_expr_ast_runtime(expr: &LingoExpr) -> Result<DatumRef, S
         }
         LingoExpr::PutDisplay(value_expr) => {
             let value = Box::pin(eval_lingo_expr_ast_runtime(value_expr)).await?;
-            reserve_player_mut(|player| {
+            reserve_player_mut(|_player| {
                 use crate::player::handlers::manager::BuiltInHandlerManager;
                 BuiltInHandlerManager::put(&vec![value])?;
                 Ok(DatumRef::Void)

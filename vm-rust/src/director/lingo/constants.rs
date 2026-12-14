@@ -1,6 +1,6 @@
 use std::{collections::HashMap, sync::OnceLock};
 
-use crate::player::symbols::{builtin::BuiltInSymbol, symbol::Symbol};
+use crate::player::symbols::{builtin::BuiltInSymbol};
 
 use super::opcode::OpCode;
 

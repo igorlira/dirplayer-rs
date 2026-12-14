@@ -1,4 +1,3 @@
-use fxhash::FxHashMap;
 
 use crate::director::lingo::datum::Datum;
 
@@ -6,7 +5,7 @@ use super::{
     cast_lib::{CastMemberRef, INVALID_CAST_MEMBER_REF},
     symbols::symbol::Symbol,
     script_ref::ScriptInstanceRef,
-    DatumRef, PLAYER_OPT,
+    DatumRef, 
 };
 
 pub type ScopeRef = usize;

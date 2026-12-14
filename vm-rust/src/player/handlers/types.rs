@@ -1,5 +1,4 @@
 use std::collections::VecDeque;
-use itertools::Itertools;
 use log::{debug, warn};
 
 use crate::{
@@ -7,7 +6,6 @@ use crate::{
     player::{
         allocator::ScriptInstanceAllocatorTrait,
         bitmap::bitmap::{get_system_default_palette, Bitmap, BuiltInPalette, PaletteRef},
-        ci_string::CiStr,
         compare::sort_datums,
         datum_formatting::format_datum,
         eval::eval_lingo_expr_runtime,
@@ -283,15 +281,6 @@ impl TypeUtils {
                             prop_name
                         )));
                     }
-                }
-            }
-            Datum::List(_, items, _) => {
-                let index = prop_key.int_value()?;
-                let idx = (index - 1) as usize;
-                if idx < items.len() {
-                    items[idx].clone()
-                } else {
-                    player.alloc_datum(Datum::Void)
                 }
             }
             // Subscripting a VOID value yields VOID in Director — it never
@@ -1512,7 +1501,7 @@ impl TypeHandlers {
             let opts = js_sys::Object::new();
             let _ = js_sys::Reflect::set(&opts, &"hour".into(), &"2-digit".into());
             let _ = js_sys::Reflect::set(&opts, &"minute".into(), &"2-digit".into());
-            let mut s = js_sys::Date::new_0()
+            let s = js_sys::Date::new_0()
                 .to_locale_time_string_with_options("default", &opts)
                 .as_string()
                 .unwrap_or_default();

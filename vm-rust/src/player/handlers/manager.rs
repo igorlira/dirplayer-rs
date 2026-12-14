@@ -11,7 +11,6 @@ use super::{
         prop_list::PropListDatumHandlers,
         rect::RectDatumHandlers,
         script_instance::{ScriptInstanceDatumHandlers, ScriptInstanceUtils},
-        sound_channel::SoundChannelDatumHandlers,
     },
     movie::MovieHandlers,
     net::NetHandlers,
@@ -89,6 +88,7 @@ extern "C" {
 
 pub struct BuiltInHandlerManager {}
 
+#[allow(dead_code)]
 impl BuiltInHandlerManager {
     /// Resolve a sprite/integer datum to its sprite number for Flash bridge
     /// calls. Per-sprite Ruffle instances mean sprite_num is the lookup
@@ -613,7 +613,7 @@ impl BuiltInHandlerManager {
         Ok(DatumRef::Void)
     }
 
-    fn clear_globals(args: &Vec<DatumRef>) -> Result<DatumRef, ScriptError> {
+    fn clear_globals(_args: &Vec<DatumRef>) -> Result<DatumRef, ScriptError> {
         reserve_player_mut(|player| {
             player.globals.clear();
             player.initialize_globals();
@@ -716,7 +716,7 @@ impl BuiltInHandlerManager {
         if reserve_player_ref(|player| player.get_datum(&args[0]).is_void()) {
             return Ok(DatumRef::Void);
         }
-        let (handler_name, args, instance_ids, list_count) = reserve_player_mut(|player| {
+        let (handler_name, args, instance_ids, _list_count) = reserve_player_mut(|player| {
             let handler_name = player.get_datum(&args[0]);
             let receiver_clone = player.get_datum(receiver_ref).clone();
             let args = args[2..].to_vec();
@@ -811,7 +811,6 @@ impl BuiltInHandlerManager {
     /// Properties accepted but unused (Director defaults pass through):
     ///   #dither, #linked, #remapImageToStage.
     async fn import_file_into(args: &Vec<DatumRef>) -> Result<DatumRef, ScriptError> {
-        use crate::player::bitmap::bitmap::{BuiltInPalette};
         use crate::player::cast_member::CastMemberType;
 
         if args.is_empty() {
@@ -936,34 +935,16 @@ impl BuiltInHandlerManager {
             }
         };
 
-        // Phase 3 — decode to RGBA8. `image::load_from_memory` sniffs
-        // PNG/JPG/GIF/BMP/TIFF/WebP/etc. by header magic.
-        let img = match image::load_from_memory(&bytes) {
-            Ok(img) => img.to_rgba8(),
-            Err(e) => {
-                let head: Vec<String> = bytes.iter().take(8).map(|b| format!("{:02X}", b)).collect();
-                warn!(
-                    "importFileInto: decode failed for '{}' ({} bytes, head=[{}]): {}",
-                    file_or_url, bytes.len(), head.join(" "), e
-                );
-                return reserve_player_mut(|player| Ok(player.alloc_datum(Datum::Int(-120))));
-            }
-        };
-        let (w, h) = (img.width() as u16, img.height() as u16);
-        if w == 0 || h == 0 {
+        let Some((mut bitmap, w, h)) =
+            crate::player::handlers::datum_handlers::cast_member::bitmap::BitmapMemberHandlers::decode_image_bitmap(&bytes)
+        else {
+            let head: Vec<String> = bytes.iter().take(8).map(|b| format!("{:02X}", b)).collect();
+            warn!(
+                "importFileInto: decode failed for '{}' ({} bytes, head=[{}])",
+                file_or_url, bytes.len(), head.join(" ")
+            );
             return reserve_player_mut(|player| Ok(player.alloc_datum(Datum::Int(-120))));
-        }
-        let rgba = img.into_raw();
-
-        // Phase 4 — build the Bitmap and swap it in. We always produce
-        // 32-bit RGBA (the decode path doesn't preserve original depth),
-        // which matches what `newMember(#bitmap)` initializes to.
-        let mut bitmap = Bitmap::new(
-            w, h,
-            32, 32, 8,
-            PaletteRef::BuiltIn(BuiltInPalette::SystemWin),
-        );
-        bitmap.data = rgba;
+        };
         bitmap.trim_white_space = trim_white_space;
 
         debug!(
@@ -1735,15 +1716,6 @@ impl BuiltInHandlerManager {
                     )),
                 }
             }
-            Some(BuiltInSymbol::GetPos) => reserve_player_mut(|player| {
-                let list = &args[0];
-                let args = &args[1..].to_vec();
-                match player.get_datum(list) {
-                    Datum::List(..) => ListDatumHandlers::find_pos(list, &args),
-                    Datum::PropList(..) => PropListDatumHandlers::get_pos(list, &args),
-                    _ => Err(ScriptError::new("Cannot getPos of non-list".to_string())),
-                }
-            }),
             Some(BuiltInSymbol::SetaProp) => {
                 let datum = &args[0];
                 let datum_type = reserve_player_ref(|player| player.get_datum(datum).type_enum());
@@ -1877,7 +1849,6 @@ impl BuiltInHandlerManager {
             }
             Some(BuiltInSymbol::Label) => Self::label(args),
             Some(BuiltInSymbol::Alert) => Self::alert(args),
-            Some(BuiltInSymbol::Objectp) => Self::object_p(args),
             Some(BuiltInSymbol::SoundBusy) => TypeHandlers::sound_busy(args),
             // `stopSound` (Director 11.5 Scripting Dictionary p.872) —
             // legacy command that stops the sound currently playing on
@@ -1901,16 +1872,6 @@ impl BuiltInHandlerManager {
             Some(BuiltInSymbol::DontPassEvent) => Self::dont_pass_event(args),
             Some(BuiltInSymbol::FrameReady) => Self::frame_ready(args),
             Some(BuiltInSymbol::Marker) => Self::marker(args),
-            Some(BuiltInSymbol::Play) => {
-                // play member("name") - play a sound on channel 1
-                if args.is_empty() {
-                    return Ok(DatumRef::Void);
-                }
-                reserve_player_mut(|player| {
-                    let channel_datum = player.alloc_datum(Datum::SoundChannel(1));
-                    SoundChannelDatumHandlers::call(player, &channel_datum, Symbol::builtin(BuiltInSymbol::Play), args)
-                })
-            }
             Some(BuiltInSymbol::SpriteBox) => {
                 // spriteBox(sprite, left, top, right, bottom)
                 if args.len() < 5 {
@@ -2494,7 +2455,7 @@ impl BuiltInHandlerManager {
                     }
                 })
             }
-            Some(BuiltInSymbol::LocVToLinePos | BuiltInSymbol::LinePosToLocV | BuiltInSymbol::LocToCharPos | BuiltInSymbol::CharPosToLoc)
+            Some(BuiltInSymbol::LocVToLinePos | BuiltInSymbol::LinePosToLocV | BuiltInSymbol::LocToCharPos)
                 if !args.is_empty() =>
             {
                 // Global form `locVToLinePos(member, loc)` etc. Director exposes
@@ -2908,7 +2869,7 @@ impl BuiltInHandlerManager {
             
             for frame_num in start_frame..=end_frame {
                 // Check channel initialization data for this frame
-                for (frame_index, channel_index, data) in &player.movie.score.channel_initialization_data {
+                for (frame_index, _channel_index, data) in &player.movie.score.channel_initialization_data {
                     if *frame_index + 1 == frame_num {
                         // Skip empty sprites
                         if data.cast_lib > 0 && data.cast_member > 0 {
@@ -3087,6 +3048,7 @@ impl BuiltInHandlerManager {
 /// so the returned y matches the wrapped visual layout. Width is
 /// measured via Canvas2D `measureText` so it agrees with the
 /// rasterizer.
+#[allow(dead_code)]
 fn count_wraps_before_index(
     text: &str,
     font_name: &str,
@@ -3128,6 +3090,7 @@ fn count_wraps_before_index(
 
 /// Total visual-line breaks (excluding the implicit final line) when
 /// `line` is word-wrapped at `wrap_w` pixels. Uses Canvas2D for width.
+#[allow(dead_code)]
 fn wraps_in_line(
     ctx: &web_sys::CanvasRenderingContext2d,
     line: &str,

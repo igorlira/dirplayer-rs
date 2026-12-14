@@ -18,7 +18,7 @@ pub trait DirectorProperty: Clone + PartialEq {
     fn default() -> Self;
 
     /// resolve with previous value (delta-aware)
-    fn resolve_with_prev(raw: Self::Raw, prev: Option<&Self>) -> Self {
+    fn resolve_with_prev(raw: Self::Raw, _prev: Option<&Self>) -> Self {
         Self::resolve_raw(raw)
     }
     
@@ -496,6 +496,7 @@ impl From<u32> for CurvatureType {
 }
 
 // Helper function (should be at module level in score_keyframes.rs)
+#[allow(dead_code)]
 fn apply_easing(t: f64, ease_in: u32, ease_out: u32, smooth_speed: bool) -> f64 {
     if !smooth_speed {
         return t;
@@ -523,6 +524,7 @@ fn apply_easing(t: f64, ease_in: u32, ease_out: u32, smooth_speed: bool) -> f64 
 }
 
 /// Apply curvature to interpolation
+#[allow(dead_code)]
 fn apply_curvature(t: f64, curvature: CurvatureType) -> f64 {
     match curvature {
         CurvatureType::Linear => t,

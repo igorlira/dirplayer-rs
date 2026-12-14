@@ -75,7 +75,6 @@ use async_std::{
     channel::{self, Sender},
     future::{self, timeout},
     sync::Mutex,
-    task::spawn_local,
 };
 use cast_manager::CastPreloadReason;
 use cast_member::CastMemberType;
@@ -83,7 +82,6 @@ use datum_ref::DatumRef;
 use fxhash::FxHashMap;
 use indexmap::IndexMap;
 use handlers::datum_handlers::script_instance::ScriptInstanceUtils;
-use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::wasm_bindgen;
 use log::{debug, error, warn};
 use manual_future::{ManualFuture, ManualFutureCompleter};
@@ -103,14 +101,13 @@ use rand::SeedableRng;
 use crate::{
     console_warn, director::{
         chunks::handler::{Bytecode, HandlerDef},
-        enums::ScriptType,
         file::{DirectorFile, read_director_file_bytes},
         lingo::{
             constants::{get_anim_prop_name, get_anim2_prop_name},
             datum::{Datum, DatumType, VarRef, datum_bool},
         },
     }, js_api::JsApi, player::{
-        bytecode::handler_manager::{BytecodeHandlerContext, player_execute_bytecode, try_execute_bytecode_sync, try_execute_opcode_sync}, datum_formatting::format_datum, events::{dispatch_event_to_all_behaviors, dispatch_system_event_to_timeouts, player_dispatch_event_beginsprite, player_invoke_event_to_instances, player_invoke_frame_and_movie_scripts, player_invoke_targeted_event}, geometry::IntRect, profiling::{get_profiler_report, ProfileScope}, scope::Scope, symbols::{builtin::BuiltInSymbol, symbol::Symbol, symbol_table::init_symbol_table}
+        bytecode::handler_manager::{BytecodeHandlerContext, player_execute_bytecode, try_execute_opcode_sync}, datum_formatting::format_datum, events::{dispatch_event_to_all_behaviors, dispatch_system_event_to_timeouts, player_dispatch_event_beginsprite, player_invoke_event_to_instances, player_invoke_frame_and_movie_scripts, player_invoke_targeted_event}, profiling::{get_profiler_report, ProfileScope}, scope::Scope, symbols::{builtin::BuiltInSymbol, symbol::Symbol, symbol_table::init_symbol_table}
     }, rendering::with_renderer_mut, utils::{get_base_url, get_elapsed_ticks}
 };
 use url::Url;
@@ -3861,7 +3858,7 @@ impl DirPlayer {
         SoundChannelDatumHandlers::handle_stop(self, &sound_channel)
     }
 
-    pub fn load_sound_member(&self, member_ref: &DatumRef) -> Result<AudioData, ScriptError> {
+    pub fn load_sound_member(&self, _member_ref: &DatumRef) -> Result<AudioData, ScriptError> {
         // TODO: Get the cast member from your cast storage
         // let cast_member = self.get_cast_member(member_ref)?;
 
@@ -3985,6 +3982,7 @@ impl DirPlayer {
     }
 
     /// Just advance frame counters - actual sprite management happens in update_filmloop_frames
+    #[allow(dead_code)]
     fn advance_filmloop_frames(&mut self) {
         let active_filmloop_refs = self.active_stage_filmloop_member_refs();
 
@@ -3993,7 +3991,7 @@ impl DirPlayer {
                 if let CastMemberType::FilmLoop(film_loop) = &mut member.member_type {
                     let frame_count = film_loop.score.frame_count.unwrap_or(1).max(1);
 
-                    let old_frame = film_loop.current_frame;
+                    let _old_frame = film_loop.current_frame;
                     film_loop.current_frame += 1;
 
                     if film_loop.current_frame > frame_count {
@@ -4327,6 +4325,7 @@ pub fn nested_player_id(member_ref: &CastMemberRef) -> Option<usize> {
 
 #[inline(always)]
 unsafe fn active_player_ptr() -> *mut DirPlayer {
+        unsafe {
     if ACTIVE_PLAYER_ID == 0 {
         PLAYER_OPT.as_mut().unwrap_unchecked() as *mut DirPlayer
     } else {
@@ -4335,6 +4334,7 @@ unsafe fn active_player_ptr() -> *mut DirPlayer {
             .as_mut()
             .unwrap_unchecked() as *mut DirPlayer
     }
+        }
 }
 
 pub fn reserve_player_ref<T, F>(callback: F) -> T
@@ -4393,14 +4393,14 @@ where
 /// Caller must ensure no mutable references exist.
 #[inline(always)]
 pub unsafe fn player_ref() -> &'static DirPlayer {
-    &*active_player_ptr()
+    unsafe { &*active_player_ptr() }
 }
 
 /// Direct mutable reference access without closure overhead.
 /// Caller must ensure no other references exist.
 #[inline(always)]
 pub unsafe fn player_mut() -> &'static mut DirPlayer {
-    &mut *active_player_ptr()
+    unsafe { &mut *active_player_ptr() }
 }
 
 /// Future wrapper that sets `ACTIVE_PLAYER_ID` to a captured id for the duration
@@ -4803,7 +4803,7 @@ pub async fn player_call_script_handler_raw_args(
     let mut ir_state = entry.ir;
     let mut parents: Vec<HandlerFrame> = Vec::new();
 
-    'driver: loop {
+    loop {
     let mut should_return = false;
     // Cooperative-yield budget for synchronous busy-wait loops. A Lingo
     // `repeat while keyPressed(" ")` (waiting for key release) or
@@ -6611,7 +6611,6 @@ pub fn compute_char_at(player: &mut DirPlayer, sprite_num: i16, mx: i32, my: i32
     // Explicitly release the immutable borrow on `player.movie` (held
     // through `member`) before we touch `player.font_manager` /
     // `player.bitmap_manager` mutably below.
-    drop(member);
     let rect = score::get_sprite_rect_in_context(player, sprite_num);
     let local_x = mx - rect.0 as i32;
     let local_y = my - rect.1 as i32;

@@ -1,5 +1,5 @@
 use crate::js_api::safe_js_string;
-use chrono::{DateTime, Local, TimeDelta};
+use chrono::{DateTime, TimeDelta};
 use itertools::Itertools;
 use url::Url;
 

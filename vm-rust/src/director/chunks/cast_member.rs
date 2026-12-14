@@ -23,11 +23,13 @@ pub struct CastMemberDef {
 
 impl CastMemberChunk {
     // Helper to read u16 safely
+    #[allow(dead_code)]
     fn read_u16_safe(reader: &mut BinaryReader) -> Option<u16> {
         reader.read_u16().ok()
     }
 
     // Helper to read u32 safely
+    #[allow(dead_code)]
     fn read_u32_safe(reader: &mut BinaryReader) -> Option<u32> {
         reader.read_u32().ok()
     }

@@ -11,7 +11,6 @@ use crate::{director::{
     lingo::{datum::Datum, script::ScriptContext},
 }, player::symbols::{builtin::BuiltInSymbol, symbol::Symbol}};
 
-use super::ci_string::{CiStr, CiString};
 
 use super::{
     allocator::{DatumAllocatorTrait, ScriptInstanceAllocatorTrait},
@@ -29,7 +28,6 @@ use super::{
             date::DateDatumHandlers, math::MathDatumHandlers,
             vector::VectorDatumHandlers, xml::XmlDatumHandlers,
             float::FloatDatumHandlers,
-            cast_member::shockwave3d::Shockwave3dMemberHandlers,
         },
         types::TypeUtils,
     },
@@ -115,7 +113,7 @@ impl Script {
             .map(|x| x.1)
     }
 
-    pub fn get_handler(&self, name: Symbol) -> Option<ScriptHandlerRefDef> {
+    pub fn get_handler(&self, name: Symbol) -> Option<ScriptHandlerRefDef<'_>> {
         return self
             .get_own_handler(name)
             .map(|x| (self.member_ref.clone(), x));
@@ -436,7 +434,7 @@ pub fn get_current_scope<'a>(
 }
 
 pub fn get_current_script<'a>(
-    player: &'a DirPlayer,
+    _player: &'a DirPlayer,
     ctx: &'a BytecodeHandlerContext,
 ) -> Option<&'a Script> {
     return Some(unsafe { &*ctx.script_ptr });
@@ -1083,7 +1081,6 @@ pub fn get_obj_prop(
 
                     // Drop the read borrow on `member` / `text` before
                     // touching `player.alloc_datum` (which needs `&mut player`).
-                    drop(member);
 
                     match prop_name_builtin.unwrap() {
                         BuiltInSymbol::FixedLineSpace => {

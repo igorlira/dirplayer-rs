@@ -24,7 +24,7 @@ use crate::director::lingo::datum::Datum;
 use crate::player::cast_lib::CastMemberRef;
 use crate::player::allocator::DatumAllocatorTrait;
 use crate::player::datum_ref::DatumRef;
-use crate::player::js_lingo::host_bridge::{JsHostBridge, StubBridge};
+use crate::player::js_lingo::host_bridge::{JsHostBridge};
 use crate::player::js_lingo::value::{JsError, JsObjectRef, JsValue};
 use crate::player::js_lingo::{decode_script, disasm::disassemble, JsScriptIR};
 use crate::player::js_lingo::interpreter::JsRuntime;
@@ -332,7 +332,7 @@ pub fn try_invoke_js_handler(
     // the ground truth. Director's JS-Lingo convention is `me` as the
     // first param when the function is intended as a script method; Habbo
     // movies use `mee` variant.
-    let mut me_prepended = false;
+    let mut _me_prepended = false;
     if let JsValue::Function(f) = &callee {
         let first_arg_is_me = f
             .atom
@@ -346,19 +346,19 @@ pub fn try_invoke_js_handler(
             .unwrap_or(false);
         if first_arg_is_me {
             js_args.insert(0, JsValue::Undefined);
-            me_prepended = true;
+            _me_prepended = true;
         }
     }
     let _ = has_receiver;
 
-    let arg_summary = js_args
+    let _arg_summary = js_args
         .iter()
         .map(|v| format!("{:?}", v))
         .collect::<Vec<_>>()
         .join(", ");
     // log::debug!(
     //     "[js-call v3 me={}] {}:{}::{}({})",
-    //     me_prepended, script_member_ref.cast_lib, script_member_ref.cast_member, handler_name, arg_summary
+    //     _me_prepended, script_member_ref.cast_lib, script_member_ref.cast_member, handler_name, arg_summary
     // );
 
     // Director's JS-Lingo treats the calling script as `this` for method

@@ -1,7 +1,8 @@
 use crate::{
     director::lingo::datum::Datum,
+    js_api::JsApi,
     player::{
-        DirPlayer, ScriptError, bitmap::bitmap::{BuiltInPalette, PaletteRef}, cast_lib::CastMemberRef, cast_member::Media, handlers::datum_handlers::cast_member_ref::{CastMemberRefHandlers, borrow_member_mut}, reserve_player_mut, symbols::{builtin::BuiltInSymbol, symbol::Symbol}
+        DirPlayer, ScriptError, bitmap::bitmap::{Bitmap, BuiltInPalette, PaletteRef}, cast_lib::CastMemberRef, cast_member::{CastMemberType, Media}, handlers::datum_handlers::cast_member_ref::{CastMemberRefHandlers, borrow_member_mut, preloaded_task_bytes}, reserve_player_mut, symbols::{builtin::BuiltInSymbol, symbol::Symbol}
     },
 };
 use num_traits::FromPrimitive;
@@ -9,6 +10,24 @@ use num_traits::FromPrimitive;
 pub struct BitmapMemberHandlers {}
 
 impl BitmapMemberHandlers {
+    pub fn decode_image_bitmap(bytes: &[u8]) -> Option<(Bitmap, u16, u16)> {
+        let img = image::load_from_memory(bytes).ok()?.to_rgba8();
+        let (w, h) = (img.width() as u16, img.height() as u16);
+        if w == 0 || h == 0 {
+            return None;
+        }
+        let mut bitmap = Bitmap::new(
+            w,
+            h,
+            32,
+            32,
+            8,
+            PaletteRef::BuiltIn(BuiltInPalette::SystemWin),
+        );
+        bitmap.data = img.into_raw();
+        Some((bitmap, w, h))
+    }
+
     pub fn get_prop(
         player: &mut DirPlayer,
         cast_member_ref: &CastMemberRef,
@@ -83,6 +102,7 @@ impl BitmapMemberHandlers {
             Some(BuiltInSymbol::UseAlpha) => Ok(Datum::Int(if bitmap_member.info.use_alpha { 1 } else { 0 })),
             Some(BuiltInSymbol::TrimWhiteSpace) => Ok(Datum::Int(if bitmap_member.info.trim_white_space { 1 } else { 0 })),
             Some(BuiltInSymbol::CenterRegPoint) => Ok(Datum::Int(if bitmap_member.info.center_reg_point { 1 } else { 0 })),
+            Some(BuiltInSymbol::FileName) => Ok(Datum::String(bitmap_member.file_name.clone())),
             _ => Err(ScriptError::new(format!(
                 "Cannot get castMember property {} for bitmap",
                 prop
@@ -95,6 +115,37 @@ impl BitmapMemberHandlers {
         prop: Symbol,
         value: Datum,
     ) -> Result<(), ScriptError> {
+        if prop.eq_ignore_ascii_case("filename") || prop.eq_ignore_ascii_case("pathname") {
+            let url = value.string_value()?;
+            return reserve_player_mut(|player| {
+                if let Some(cm) = player.movie.cast_manager.find_member_by_ref_mut(member_ref) {
+                    if let CastMemberType::Bitmap(b) = &mut cm.member_type {
+                        b.file_name = url.clone();
+                    }
+                }
+                if let Some(bytes) = preloaded_task_bytes(player, &url) {
+                    if let Some((bitmap, w, h)) = Self::decode_image_bitmap(&bytes) {
+                        let mut old_ref = None;
+                        if let Some(cm) = player.movie.cast_manager.find_member_by_ref_mut(member_ref) {
+                            if let CastMemberType::Bitmap(b) = &mut cm.member_type {
+                                b.info.width = w;
+                                b.info.height = h;
+                                b.info.bit_depth = 32;
+                                b.info.pitch = w.saturating_mul(4);
+                                b.reg_point = ((w as i32 / 2) as i16, (h as i32 / 2) as i16);
+                                old_ref = Some(b.image_ref);
+                            }
+                            cm.reg_point = (w as i32 / 2, h as i32 / 2);
+                        }
+                        if let Some(old_ref) = old_ref {
+                            player.bitmap_manager.replace_bitmap(old_ref, bitmap);
+                            JsApi::dispatch_cast_member_changed(member_ref.clone());
+                        }
+                    }
+                }
+                Ok(())
+            });
+        }
         match prop.into_builtin() {
             Some(BuiltInSymbol::Image | BuiltInSymbol::Picture) => {
                 if value.is_void() {
@@ -381,5 +432,181 @@ impl BitmapMemberHandlers {
                 prop
             ))),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::player::{
+        cast_lib::{CastLib, CastLibState},
+        cast_member::{BitmapMember, CastMember},
+        net_task::{HttpMethod, NetTask, NetTaskState},
+        symbols::symbol_table::init_symbol_table,
+        testing::{run_test, TestPlayer},
+    };
+    use std::cell::RefCell;
+
+    const PNG_2X2: &[u8] = &[
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x02, 0x08, 0x06, 0x00, 0x00, 0x00, 0x72,
+        0xb6, 0x0d, 0x24, 0x00, 0x00, 0x00, 0x11, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8,
+        0xcf, 0xc0, 0xf0, 0x1f, 0x84, 0x19, 0x60, 0x0c, 0x00, 0x47, 0xca, 0x07, 0xf9, 0x67, 0x59,
+        0x6e, 0xb7, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+    ];
+
+    fn setup_bitmap_member(player: &mut DirPlayer) -> CastMemberRef {
+        player
+            .net_manager
+            .set_base_path(url::Url::parse("http://example.com/games/").unwrap());
+        if player.movie.cast_manager.casts.is_empty() {
+            player.movie.cast_manager.casts.push(CastLib {
+                name: String::new(),
+                file_name: String::new(),
+                number: 1,
+                is_external: false,
+                state: CastLibState::Loaded,
+                lctx: None,
+                members: Default::default(),
+                scripts: Default::default(),
+                name_symbols: Vec::new(),
+                preload_mode: 0,
+                capital_x: false,
+                dir_version: 0,
+                palette_id_offset: 0,
+                name_index: RefCell::new(None),
+                font_table: Default::default(),
+            });
+        }
+        let placeholder = Bitmap::new(
+            1,
+            1,
+            32,
+            32,
+            8,
+            PaletteRef::BuiltIn(BuiltInPalette::SystemWin),
+        );
+        let image_ref = player.bitmap_manager.add_bitmap(placeholder);
+        let member = CastMember::new(
+            5,
+            CastMemberType::Bitmap(BitmapMember {
+                image_ref,
+                reg_point: (0, 0),
+                script_id: 0,
+                member_script_ref: None,
+                info: Default::default(),
+                file_name: String::new(),
+            }),
+        );
+        player.movie.cast_manager.casts[0].insert_member(5, member);
+        CastMemberRef {
+            cast_lib: 1,
+            cast_member: 5,
+        }
+    }
+
+    fn prime_net_task(player: &mut DirPlayer, id: u32, url: &str, bytes: Vec<u8>) {
+        player.net_manager.tasks.insert(
+            id,
+            NetTask {
+                id,
+                url: url.to_string(),
+                resolved_url: url::Url::parse(&format!("http://example.com/{url}")).unwrap(),
+                method: HttpMethod::Get,
+                post_data: None,
+            },
+        );
+        let len = bytes.len() as u64;
+        player
+            .net_manager
+            .shared_state
+            .try_lock()
+            .unwrap()
+            .task_states
+            .insert(
+                id,
+                NetTaskState {
+                    result: Some(Ok(bytes)),
+                    bytes_loaded: len,
+                    bytes_total: len,
+                },
+            );
+    }
+
+    #[test]
+    fn decode_image_bitmap_sniffs_png_and_rejects_garbage() {
+        let (bitmap, w, h) = BitmapMemberHandlers::decode_image_bitmap(PNG_2X2).unwrap();
+        assert_eq!((w, h), (2, 2));
+        assert_eq!(bitmap.data.len(), 16);
+        assert!(BitmapMemberHandlers::decode_image_bitmap(b"not an image").is_none());
+    }
+
+    #[test]
+    fn bitmap_file_name_setter_swaps_in_preloaded_image() {
+        init_symbol_table();
+        run_test(async {
+            let _p = TestPlayer::new();
+            let member_ref = reserve_player_mut(|player| {
+                let r = setup_bitmap_member(player);
+                prime_net_task(player, 7, "level.png", PNG_2X2.to_vec());
+                r
+            });
+            BitmapMemberHandlers::set_prop(
+                &member_ref,
+                Symbol::from_str("fileName"),
+                Datum::String("level.png".to_string()),
+            )
+            .unwrap();
+            reserve_player_mut(|player| {
+                let cm = player
+                    .movie
+                    .cast_manager
+                    .find_member_by_ref(&member_ref)
+                    .unwrap();
+                let b = cm.member_type.as_bitmap().unwrap();
+                assert_eq!(b.file_name, "level.png");
+                assert_eq!((b.info.width, b.info.height), (2, 2));
+                let bm = player.bitmap_manager.get_bitmap(b.image_ref).unwrap();
+                assert_eq!((bm.width, bm.height), (2, 2));
+                assert_eq!(bm.data.len(), 16);
+
+                let v = BitmapMemberHandlers::get_prop(
+                    player,
+                    &member_ref,
+                    Symbol::from_str("fileName"),
+                )
+                .unwrap();
+                match v {
+                    Datum::String(s) => assert_eq!(s, "level.png"),
+                    _other => panic!("expected fileName string datum"),
+                }
+            });
+        });
+    }
+
+    #[test]
+    fn bitmap_file_name_setter_without_preload_only_records_name() {
+        init_symbol_table();
+        run_test(async {
+            let _p = TestPlayer::new();
+            let member_ref = reserve_player_mut(|player| setup_bitmap_member(player));
+            BitmapMemberHandlers::set_prop(
+                &member_ref,
+                Symbol::from_str("fileName"),
+                Datum::String("missing.png".to_string()),
+            )
+            .unwrap();
+            reserve_player_mut(|player| {
+                let cm = player
+                    .movie
+                    .cast_manager
+                    .find_member_by_ref(&member_ref)
+                    .unwrap();
+                let b = cm.member_type.as_bitmap().unwrap();
+                assert_eq!(b.file_name, "missing.png");
+                let bm = player.bitmap_manager.get_bitmap(b.image_ref).unwrap();
+                assert_eq!((bm.width, bm.height), (1, 1));
+            });
+        });
     }
 }

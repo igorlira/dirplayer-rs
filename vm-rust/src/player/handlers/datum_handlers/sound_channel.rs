@@ -32,7 +32,6 @@ use std::rc::Rc;
 
 use js_sys::Uint8Array;
 use log::{debug, error, warn};
-use wasm_bindgen_futures::spawn_local;
 
 // Standard IMA ADPCM tables
 const STEP_TABLE: [i32; 89] = [
@@ -482,6 +481,7 @@ impl SoundChannelDatumHandlers {
         Ok(())
     }
 
+    #[allow(dead_code)]
     fn handle_playfile(
         player: &mut DirPlayer,
         datum: &DatumRef,
@@ -625,7 +625,7 @@ impl SoundChannelDatumHandlers {
         let mut segments: Vec<SoundSegment> = Vec::new();
         let mut playlist: Vec<DatumRef> = Vec::new();
 
-        for (idx, segment_ref) in lingo_list.iter().enumerate() {
+        for (_idx, segment_ref) in lingo_list.iter().enumerate() {
             let segment_datum = player.get_datum(segment_ref).clone();
 
             if let Datum::PropList(props, _) = segment_datum {
@@ -753,7 +753,7 @@ impl SoundChannelDatumHandlers {
         // next step overwrote the value the script just set.
         channel.is_fading = false;
         channel.stop_after_fade = false;
-        channel.set_volume(vol);
+        let _ = channel.set_volume(vol);
         Ok(())
     }
 
@@ -764,7 +764,7 @@ impl SoundChannelDatumHandlers {
     ) -> Result<(), ScriptError> {
         let channel_rc = Self::get_sound_channel(player, datum)?;
         let mut channel = channel_rc.borrow_mut();
-        channel.set_pan(pan);
+        let _ = channel.set_pan(pan);
         Ok(())
     }
 
@@ -1024,7 +1024,7 @@ impl WebAudioBackend {
         // Resume context (required for autoplay policy)
         // The resume() call will handle suspended state internally
         debug!("▶️ Resuming AudioContext...");
-        self.context
+        let _ = self.context
             .resume()
             .map_err(|e| format!("Failed to resume context: {:?}", e))?;
         Ok(())
@@ -1174,6 +1174,7 @@ pub struct SoundChannel {
     pub next_cue_index: usize,
 }
 
+#[allow(dead_code, deprecated)]
 impl SoundChannel {
     fn audio_context(&self) -> &AudioContext {
         self.audio_context.as_ref().expect("AudioContext not available (non-wasm target?)")
@@ -1514,6 +1515,7 @@ impl SoundChannel {
         Ok(wav)
     }
 
+    #[allow(dead_code)]
     fn load_director_sound_as_wav(
         &mut self,
         sound_member: &SoundMember,
@@ -1593,6 +1595,7 @@ impl SoundChannel {
     }
 
     /// Primary entry point for playing a sound member.
+    #[allow(deprecated)]
     pub fn play(&mut self, member_ref: DatumRef, loop_count: i32) -> Result<(), ScriptError> {
         // Store the member and loop count
         self.member = Some(member_ref.clone());
@@ -1822,7 +1825,7 @@ impl SoundChannel {
     }
 
     pub fn start_sound(self_rc: Rc<RefCell<Self>>, member_ref: DatumRef) {
-        let (channel_num, audio_context, loop_count) = {
+        let (_channel_num, audio_context, loop_count) = {
             let mut this = self_rc.borrow_mut();
             
             if let Some(ref ctx) = this.audio_context {
@@ -2033,7 +2036,7 @@ impl SoundChannel {
             debug!("🚀 About to spawn MP3 decode task (start_sound #2)");
             
             let my_generation = {
-                let mut ch = self_rc.borrow_mut();
+                let ch = self_rc.borrow_mut();
                 *ch.decode_generation.borrow_mut() += 1;
                 let gen_ = *ch.decode_generation.borrow();
                 gen_  // Return the copied value
@@ -2292,7 +2295,7 @@ impl SoundChannel {
 
         // Set decoding flag and increment generation
         let my_generation = {
-            let mut ch = self_rc.borrow_mut();
+            let ch = self_rc.borrow_mut();
             *ch.is_decoding.borrow_mut() = true;
             *ch.decode_generation.borrow_mut() += 1;
             let gen_ = *ch.decode_generation.borrow();
@@ -2303,7 +2306,7 @@ impl SoundChannel {
 
         // Ensure flag is cleared on exit
         let clear_flag = || {
-            let mut ch = self_rc.borrow_mut();
+            let ch = self_rc.borrow_mut();
             *ch.is_decoding.borrow_mut() = false;
         };
 
@@ -2621,7 +2624,7 @@ impl SoundChannel {
         }
 
         let version = (header[1] >> 3) & 0x03;
-        let layer = (header[1] >> 1) & 0x03;
+        let _layer = (header[1] >> 1) & 0x03;
         let bitrate_index = (header[2] >> 4) & 0x0F;
         let sample_rate_index = (header[2] >> 2) & 0x03;
         let padding = (header[2] >> 1) & 0x01;
@@ -2697,6 +2700,7 @@ impl SoundChannel {
         self.start_next_segment();
     }
 
+    #[allow(deprecated)]
     pub fn stop(&mut self) {
         self.status = SoundStatus::Idle;
         self.elapsed_time = 0.0;
@@ -2722,7 +2726,7 @@ impl SoundChannel {
         if self.status == SoundStatus::Playing {
             self.status = SoundStatus::Paused;
 
-            if let Some(ref source) = self.source_node {
+            if let Some(ref _source) = self.source_node {
                 // Suspend the audio context — stops all nodes temporarily
                 if let Some(ref ctx) = self.audio_context {
                     let _ = ctx.suspend();
@@ -2737,7 +2741,7 @@ impl SoundChannel {
             self.status = SoundStatus::Playing;
             // Don't reset playback_start_context_time on resume - original start is still valid
 
-            if let Some(ref source) = self.source_node {
+            if let Some(ref _source) = self.source_node {
                 // Resume the AudioContext
                 if let Some(ref ctx) = self.audio_context {
                     let _ = ctx.resume();
@@ -3043,7 +3047,7 @@ impl SoundChannel {
         if bytes_per_frame == 0 {
             return Err(format!("cannot build PCM from {} channels at {} bits", channels, bits));
         }
-        let sample_count = (pcm_data.len() / bytes_per_frame) as u32;
+        let _sample_count = (pcm_data.len() / bytes_per_frame) as u32;
         let byte_rate = sample_rate * channels as u32 * bits as u32 / 8;
         let block_align = (channels * bits / 8) as u16;
         let data_len = pcm_data.len() as u32;
@@ -3163,6 +3167,7 @@ impl SoundChannel {
         Ok(pcm_samples)
     }
 
+    #[allow(deprecated)]
     pub fn load_director_audio_data(
         sound_bytes: &[u8],
         channels: u16,
@@ -3248,13 +3253,12 @@ impl SoundChannel {
         let uint8_array = js_sys::Uint8Array::from(mp3_bytes);
 
         // Create a Blob with the MP3 data
-        let mut blob_parts = js_sys::Array::new();
+        let blob_parts = js_sys::Array::new();
         blob_parts.push(&uint8_array);
 
-        let blob = Blob::new_with_u8_array_sequence_and_options(
-            &blob_parts,
-            web_sys::BlobPropertyBag::new().type_("audio/mpeg"),
-        )?;
+        let blob_options = web_sys::BlobPropertyBag::new();
+        blob_options.set_type("audio/mpeg");
+        let blob = Blob::new_with_u8_array_sequence_and_options(&blob_parts, &blob_options)?;
 
         debug!("✅ Blob created: {} bytes", blob.size());
 
@@ -3275,7 +3279,7 @@ impl SoundChannel {
         audio.set_src(&url);
 
         // Play the audio
-        audio.play().map_err(|e| {
+        let _ = audio.play().map_err(|e| {
             error!("Failed to play audio: {:?}", e);
             e
         })?;
@@ -3433,7 +3437,7 @@ impl SoundChannel {
 
     /// Wrap raw Director PCM data as proper WAV bytes
     fn wrap_director_wav(data: &[u8]) -> Vec<u8> {
-        let sample_rate = 16000; // default for Director sounds
+        let _sample_rate = 16000; // default for Director sounds
         let channels: u16 = 1;
         let bits_per_sample: u16 = 16;
         let sample_rate: u32 = 16000;
@@ -3532,7 +3536,7 @@ impl SoundChannel {
         })
     }
 
-    fn load_aiff(data: &[u8]) -> Result<AudioData, String> {
+    fn load_aiff(_data: &[u8]) -> Result<AudioData, String> {
         // Simplified AIFF parser stub
         Ok(AudioData {
             samples: Vec::new(), // keep as Vec<f64>, not Float32Array
@@ -3572,7 +3576,7 @@ impl SoundChannel {
     pub fn queue(&mut self, datum_ref: DatumRef, player: &DirPlayer) {
         let datum = player.get_datum(&datum_ref);
 
-        let props = match datum {
+        let _props = match datum {
             Datum::PropList(p, _) if !p.is_empty() => p,
             _ => {
                 debug!("⚠️ queue(): called with non-propList or empty list — ignored");
@@ -3656,7 +3660,7 @@ impl SoundChannel {
         for datum_ref in list {
             let datum = player.get_datum(&datum_ref);
 
-            if let Some(member_datum) = SoundChannel::get_proplist_prop(player, datum, Symbol::builtin(BuiltInSymbol::Member)) {
+            if let Some(_member_datum) = SoundChannel::get_proplist_prop(player, datum, Symbol::builtin(BuiltInSymbol::Member)) {
                 let loop_count = if let Some(Datum::Int(count)) =
                     SoundChannel::get_proplist_prop(player, datum, Symbol::builtin(BuiltInSymbol::LoopCount))
                 {
@@ -3752,7 +3756,7 @@ impl SoundChannel {
         }
         self.fade_elapsed += delta_time;
         if self.fade_elapsed >= self.fade_duration {
-            self.set_volume(self.fade_target_volume);
+            let _ = self.set_volume(self.fade_target_volume);
             self.is_fading = false;
             if self.stop_after_fade {
                 self.stop_after_fade = false;
@@ -3762,7 +3766,7 @@ impl SoundChannel {
             let t = self.fade_elapsed / self.fade_duration;
             let new_volume =
                 self.fade_start_volume + (self.fade_target_volume - self.fade_start_volume) * t;
-            self.set_volume(new_volume);
+            let _ = self.set_volume(new_volume);
         }
     }
 
@@ -3826,6 +3830,7 @@ impl SoundChannel {
     }
 
     /// Stops the currently playing WebAudio source node.
+    #[allow(deprecated)]
     pub fn stop_playback_nodes(&mut self) {
         // Set status to Idle FIRST, before stopping the source
         // This prevents the onended callback from calling start_next_segment
@@ -4040,9 +4045,10 @@ impl SoundChannel {
         Ok(())
     }
 
+    #[allow(deprecated)]
     pub fn is_playback_finished(&self) -> bool {
         // Check if the source node exists and has finished playing
-        if let Some(ref source) = self.source_node {
+        if let Some(ref _source) = self.source_node {
             // In web_sys, we can't directly check if playback finished
             // Instead, rely on elapsed_time vs duration
             if self.sample_rate > 0 && self.sample_count > 0 {
@@ -4154,7 +4160,7 @@ impl SoundChannel {
 
         debug!("🎵 play_sound() called");
 
-        let context = self.audio_context();
+        let _context = self.audio_context();
 
         // 🔊 If MP3 → decode & play via <audio>
         if let Some(ref compressed) = audio_data.compressed_data {
@@ -4167,7 +4173,7 @@ impl SoundChannel {
                 .map_err(|e| JsValue::from_str(&format!("Failed to create object URL: {:?}", e)))?;
 
             let audio = HtmlAudioElement::new_with_src(&url)?;
-            audio.play()?;
+            let _ = audio.play()?;
             return Ok(());
         }
 
@@ -4180,6 +4186,7 @@ impl SoundChannel {
         .await
     }
 
+    #[allow(deprecated)]
     pub fn stop_sound(&mut self) {
         if let Some(ref source) = self.source_node {
             let _ = source.stop_with_when(0.0);
@@ -4193,6 +4200,7 @@ impl SoundChannel {
         self.status = SoundStatus::Idle;
     }
 
+    #[allow(deprecated)]
     pub fn pause_sound(&mut self) {
         if let Some(ref source) = self.source_node {
             debug!("⏸️ Pausing current sound...");

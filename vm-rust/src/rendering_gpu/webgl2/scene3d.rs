@@ -44,6 +44,7 @@ struct MemberGpuData {
     /// Cube map textures (keyed by base name)
     cube_maps: HashMap<Symbol, WebGlTexture>,
     /// Cached inverse bind matrices per skeleton name
+    #[allow(dead_code)]
     inverse_bind_cache: HashMap<Symbol, Vec<[f32; 16]>>,
     /// Snapshot of scene content counts when GPU data was built
     scene_version: (usize, usize, usize, usize), // (nodes, clod_meshes, texture_images, shaders)
@@ -141,6 +142,7 @@ struct TextureLayerBinding<'a> {
     tex: &'a WebGlTexture,
     blend: i32,       // 1=multiply, 2=add, 3=replace, 4=decal
     intensity: f32,
+    #[allow(dead_code)]
     wrap: (u8, u8),   // (repeat_s, repeat_t): 0=clamp, 1=repeat
 }
 
@@ -180,6 +182,7 @@ struct PostProcessShader {
     u_threshold: Option<WebGlUniformLocation>,
     u_intensity: Option<WebGlUniformLocation>,
     u_mode: Option<WebGlUniformLocation>,
+    #[allow(dead_code)]
     u_color_matrix: Option<WebGlUniformLocation>,
 }
 
@@ -1228,7 +1231,7 @@ void main() {
 
         let mut mesh_groups: HashMap<Symbol, Vec<Mesh3dBuffers>> = HashMap::new();
         let mut mesh_signatures: HashMap<Symbol, u64> = HashMap::new();
-        let mut all_meshes = Vec::new();
+        let all_meshes = Vec::new();
         // Meshes may only be carried over when NOTHING about the geometry has
         // changed: `#sds` rewrites it, and `mesh_content_version` is the scene's
         // own "geometry was mutated" signal.
@@ -2149,7 +2152,7 @@ void main() {
                 }
             } else if !scene.motions.is_empty() {
                 // Determine which motion to play: use runtime current_motion, or fallback to first
-                let is_playing = runtime_state.map(|rs| rs.animation_playing).unwrap_or(true);
+                let _is_playing = runtime_state.map(|rs| rs.animation_playing).unwrap_or(true);
                 let play_rate = runtime_state.map(|rs| rs.play_rate).unwrap_or(1.0);
                 let anim_scale = runtime_state.map(|rs| rs.animation_scale).unwrap_or(1.0);
                 let is_loop = runtime_state.map(|rs| rs.animation_loop).unwrap_or(true);
@@ -3683,7 +3686,7 @@ void main() {
         &mut self,
         context: &WebGL2Context,
         member_key: (i32, i32),
-        scene: &W3dScene,
+        _scene: &W3dScene,
         width: u32,
         height: u32,
         runtime_state: Option<&crate::player::cast_member::Shockwave3dRuntimeState>,
@@ -3726,13 +3729,13 @@ void main() {
             // Now copy RTT texture into the named texture in MemberGpuData
             if let Some(gpu_data) = self.member_data.get_mut(&member_key) {
                 let tex_key = *tex_name;
-                if let Some(existing_tex) = gpu_data.textures.get(&tex_key) {
+                if let Some(_existing_tex) = gpu_data.textures.get(&tex_key) {
                     // Copy RTT result into existing texture via blit
                     // For simplicity, just replace the texture reference
                     // (proper impl would use glCopyTexSubImage2D)
                 }
                 // Insert/replace the RTT texture as the named texture
-                if let Some(ref rtt_tex) = self.rtt_texture {
+                if let Some(ref _rtt_tex) = self.rtt_texture {
                     // Create a copy texture and blit into it
                     let copy_tex = gl.create_texture().ok_or("rtt copy")?;
                     gl.bind_texture(WebGl2RenderingContext::TEXTURE_2D, Some(&copy_tex));
@@ -4549,10 +4552,10 @@ void main() {
                     gl.uniform1f(shader.u_opacity.as_ref(), 1.0);
                 }
                 let mut tex_bound = false;
-                let mut has_lightmap_layer = false;
+                let mut _has_lightmap_layer = false;
                 if let Some(gpu_data) = self.member_data.get(member_key) {
                     let layers = Self::find_texture_layers(&w3d_shader.texture_layers, gpu_data, w3d_shader.shader_type);
-                    has_lightmap_layer = !layers.extra_layers.is_empty();
+                    _has_lightmap_layer = !layers.extra_layers.is_empty();
                     tex_bound = Self::bind_texture_layers(gl, shader, &layers);
                 }
                 let is_prim = res_info.and_then(|r| r.primitive_type.as_ref()).is_some();
@@ -4849,7 +4852,7 @@ void main() {
         scene: &W3dScene,
         resource_name: Symbol,
         model_name: Symbol,
-        gpu_data: &MemberGpuData,
+        _gpu_data: &MemberGpuData,
         runtime_state: Option<&crate::player::cast_member::Shockwave3dRuntimeState>,
     ) -> bool {
         // Only skin models that have a matching skeleton — no fallback to first()
@@ -5230,7 +5233,7 @@ void main() {
     }
 
     /// Set up lighting uniforms from scene lights
-    fn setup_lights(&self, gl: &WebGl2RenderingContext, shader: &Shader3d, scene: &W3dScene, camera_pos: &[f32; 3],
+    fn setup_lights(&self, gl: &WebGl2RenderingContext, shader: &Shader3d, scene: &W3dScene, _camera_pos: &[f32; 3],
         runtime_state: Option<&crate::player::cast_member::Shockwave3dRuntimeState>,
     ) {
         let mut positions = [0.0f32; 24]; // 8 * 3
@@ -5789,6 +5792,7 @@ fn orthographic(left: f32, right: f32, bottom: f32, top: f32, near: f32, far: f3
 }
 
 /// Multiply two 4x4 row-major matrices: result = a * b
+#[allow(dead_code)]
 fn mat4_multiply_row_major(a: &[f32; 16], b: &[f32; 16]) -> [f32; 16] {
     let mut r = [0.0f32; 16];
     for row in 0..4 {
@@ -5805,6 +5809,7 @@ fn mat4_multiply_row_major(a: &[f32; 16], b: &[f32; 16]) -> [f32; 16] {
 
 
 /// Convert row-major matrix to column-major for OpenGL uniforms
+#[allow(dead_code)]
 fn row_major_to_column_major(m: &[f32; 16]) -> [f32; 16] {
     [
         m[0], m[4], m[8],  m[12],

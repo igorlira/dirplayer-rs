@@ -2,7 +2,7 @@ use crate::player::symbols::symbol::Symbol;
 use core::fmt;
 use std::fmt::Display;
 
-use crate::player::{handlers::datum_handlers::symbol, symbols::symbol_table::{SYMBOL_TABLE, SymbolTable}};
+use crate::player::symbols::symbol_table::SYMBOL_TABLE;
 
 macro_rules! define_builtin_symbols {
     ( $( $keyword:literal => $variant:ident ),* $(,)? ) => {
@@ -956,7 +956,7 @@ define_builtin_symbols! {
     "DefaultAmbient" => DefaultAmbient,
     "TextMaterial" => TextMaterial,
     "DefaultShader" => DefaultShader,
-    "<world>" => _Angle_World,
+    "<world>" => AngleWorld,
     "ground" => Ground,
     "linearDashpot" => LinearDashpot,
     "angularDashpot" => AngularDashpot,

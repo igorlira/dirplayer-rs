@@ -6,7 +6,7 @@ use crate::{
     CastMemberRef, director::{
         file::DirectorFile,
         lingo::datum::{Datum, datum_bool},
-    }, player::{ColorRef, ScriptInstanceRef, symbols::{builtin::{self, BuiltInSymbol}, symbol::Symbol}}, reserve_player_mut, reserve_player_ref, utils::PATH_SEPARATOR
+    }, player::{ColorRef, ScriptInstanceRef, symbols::{builtin::{BuiltInSymbol}, symbol::Symbol}}, reserve_player_mut, reserve_player_ref, utils::PATH_SEPARATOR
 };
 
 use super::{
@@ -459,7 +459,7 @@ impl Movie {
         &mut self,
         prop: Symbol,
         value: Datum,
-        datums: &DatumAllocator,
+        _datums: &DatumAllocator,
     ) -> Result<(), ScriptError> {
         let builtin_prop = prop.into_builtin_or_error()?;
         match builtin_prop {
@@ -610,12 +610,12 @@ impl Movie {
             },
             BuiltInSymbol::TimeoutPlay
             | BuiltInSymbol::SoundEnabled | BuiltInSymbol::SoundLevel
-            | BuiltInSymbol::BeepOn | BuiltInSymbol::CenterStage | BuiltInSymbol::ExitLock | BuiltInSymbol::FixStageSize
+            | BuiltInSymbol::BeepOn | BuiltInSymbol::CenterStage | BuiltInSymbol::FixStageSize
             // soundMixMedia (Director 11.5 Scripting Dictionary: Sound property,
             // read/write) toggles whether Flash cast members mix their audio into the
             // Score sound channels — a Windows-only playback nuance. dirplayer uses
             // WebAudio, so we accept the set without acting on it.
-            | BuiltInSymbol::SoundMixMedia => {
+            => {
                 // Anim props that are set via property_type 0x07 - accept silently
                 Ok(())
             },

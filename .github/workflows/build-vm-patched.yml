@@ -1,0 +1,29 @@
+name: Build patched vm-rust package
+
+on:
+  push:
+    branches: [fix/bitmap-filename-prop]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: jetli/wasm-pack-action@v0.4.0
+      - name: Test vm-rust (native)
+        working-directory: vm-rust
+        run: cargo test -- --skip e2e
+      - name: Build vm-rust (web target, release)
+        run: sh ./scripts/build-vm.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vm-pkg
+          path: |
+            vm-rust/pkg/vm_rust.js
+            vm-rust/pkg/vm_rust_bg.wasm
+          if-no-files-found: error

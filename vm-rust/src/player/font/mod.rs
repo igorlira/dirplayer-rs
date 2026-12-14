@@ -531,6 +531,7 @@ impl FontManager {
     }
 
     /// Load a font from cast members
+    #[allow(dead_code)]
     fn load_font(&mut self, font_name: &str) -> Option<BitmapFont> {
         // TODO: Implement actual font loading from cast members
         // This is a placeholder that returns None
@@ -1499,7 +1500,7 @@ pub fn bitmap_font_copy_char_tight(
             let r = font_bitmap.data[idx];
             let g = font_bitmap.data[idx + 1];
             let b = font_bitmap.data[idx + 2];
-            let a = font_bitmap.data[idx + 3];
+            let _a = font_bitmap.data[idx + 3];
             // Treat any non-white source pixel as ink for tight bounds.
             // Some PFR atlases store visible strokes with weak/zero alpha.
             if !(r >= 250 && g >= 250 && b >= 250) {

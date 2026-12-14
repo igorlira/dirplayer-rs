@@ -215,7 +215,7 @@ pub fn datum_equals(
             _ => false
         }),
 
-        (CursorRef(a), o) | (o, CursorRef(a)) => Ok(match o {
+        (CursorRef(_a), o) | (o, CursorRef(_a)) => Ok(match o {
             // TODO: is equality based on value?
             _ => false
         }),
@@ -348,7 +348,7 @@ pub fn datum_equals(
             _ => false
         }),
 
-        (Media(a), o) | (o, Media(a)) => Ok(match o {
+        (Media(_a), o) | (o, Media(_a)) => Ok(match o {
             // TODO: is equality based on value?
             _ => false
         }),
@@ -670,7 +670,6 @@ pub fn datum_less_than(left: &Datum, right: &Datum, allocator: &DatumAllocator) 
         (Datum::String(left), Datum::String(right)) => Ok(str_lt_ci(left, right)),
 
         // String comparisons
-        (Datum::String(..), Datum::String(..)) => Ok(false),
 
         // PropList comparisons - Director compares property lists by their first value.
         // This is essential for sorted lists used as priority queues (e.g. A* pathfinding).
@@ -720,7 +719,7 @@ pub fn datum_less_than(left: &Datum, right: &Datum, allocator: &DatumAllocator) 
     }
 }
 
-pub fn datum_is_zero(datum: &Datum, datums: &DatumAllocator) -> Result<bool, ScriptError> {
+pub fn datum_is_zero(datum: &Datum, _datums: &DatumAllocator) -> Result<bool, ScriptError> {
     Ok(match datum {
         Datum::Int(value) => *value == 0,
         Datum::Float(value) => *value == 0.0,
@@ -760,6 +759,7 @@ pub fn sort_datums(
     Ok(sorted_list)
 }
 
+#[allow(dead_code)]
 fn datum_to_f64(datum: &Datum) -> Result<f64, ScriptError> {
     match datum {
         Datum::Int(i) => Ok(*i as f64),

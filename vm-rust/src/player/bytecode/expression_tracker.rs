@@ -11,6 +11,7 @@ pub struct StackExpressionTracker {
     last_arg_count: usize, // Track argument count from PushArgList
 }
 
+#[allow(dead_code)]
 impl StackExpressionTracker {
     pub fn new() -> Self {
         Self {
@@ -88,7 +89,7 @@ impl StackExpressionTracker {
                     self.push_expr(expr.clone());
                     format!("<{}>", expr)
                 } else {
-                    self.push_expr(format!("CONST[{}]", literal_id)).clone();
+                    let _ = self.push_expr(format!("CONST[{}]", literal_id)).clone();
                     format!("<CONST[{}]>", literal_id)
                 }
             }
@@ -764,10 +765,10 @@ impl StackExpressionTracker {
             Datum::Symbol(s) => format!("#{}", s),
             Datum::Int(i) => format!("{}", i),
             Datum::Float(f) => format!("{}", f),
-            Datum::List(_, items, _) => {
+            Datum::List(_, _items, _) => {
                 format!("[...]")
             }
-            Datum::PropList(items, _) => {
+            Datum::PropList(_items, _) => {
                 format!("[...]")
             }
             Datum::Void => "VOID".to_string(),
@@ -775,6 +776,7 @@ impl StackExpressionTracker {
         }
     }
 
+    #[allow(dead_code)]
     fn get_builtin_name(&self, id: u16) -> String {
         match id {
             0x00 => "floatPrecision".to_string(),

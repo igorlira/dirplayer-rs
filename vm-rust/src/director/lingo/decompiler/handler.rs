@@ -49,6 +49,7 @@ struct StackEntry {
 /// Tracks what type of statement owns a block, for ancestor handling on block exit
 #[derive(Clone)]
 enum BlockContext {
+    #[allow(dead_code)]
     Root,
     IfBlock1(Rc<AstNode>),
     IfBlock2,
@@ -86,6 +87,7 @@ struct DecompilerState<'a> {
 
 }
 
+#[allow(dead_code)]
 impl<'a> DecompilerState<'a> {
     fn new(handler: &'a HandlerDef, chunk: &'a ScriptChunk, lctx: &'a ScriptContext, version: u16, multiplier: u32) -> Self {
         let root_block = Rc::new(RefCell::new(BlockNode::new()));
@@ -160,6 +162,7 @@ impl<'a> DecompilerState<'a> {
         }
     }
 
+    #[allow(dead_code)]
     fn push(&mut self, node: AstNode) {
         self.stack.push(StackEntry {
             node: Rc::new(node),

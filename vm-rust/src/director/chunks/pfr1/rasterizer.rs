@@ -179,6 +179,7 @@ fn contour_to_edges(contour: &PfrContour, tolerance: f32) -> Vec<(f32, f32)> {
 }
 
 /// Rasterize a single glyph outline to a bitmap using winding number fill rule
+#[allow(dead_code)]
 fn rasterize_glyph_to_bitmap(
     glyph: &OutlineGlyph,
     width: usize,
@@ -265,6 +266,7 @@ fn rasterize_glyph_to_alpha_mask(
     alpha
 }
 
+#[allow(dead_code)]
 fn rasterize_glyph_to_bitmap_oversampled(
     glyph: &OutlineGlyph,
     width: usize,
@@ -292,7 +294,7 @@ fn rasterize_glyph_to_bitmap_oversampled(
     let bytes_per_row = (width + 7) / 8;
     let mut bitmap = vec![0u8; bytes_per_row * height];
 
-    let block = oversample * oversample;
+    let _block = oversample * oversample;
     let threshold = 1; // any sub-pixel filled → pixel filled (captures thin strokes)
 
     for y in 0..height {

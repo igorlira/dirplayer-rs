@@ -101,7 +101,7 @@ impl StringChunkUtils {
     pub fn set_value(
         player: &mut DirPlayer,
         original_str_src: &StringChunkSource,
-        chunk_expr: &StringChunkExpr,
+        _chunk_expr: &StringChunkExpr,
         new_string: String,
     ) -> Result<(), ScriptError> {
         match original_str_src {
@@ -515,7 +515,7 @@ impl StringChunkUtils {
                     chunk_expr.chunk_type.clone(),
                     chunk_expr.item_delimiter,
                 )?;
-                let (start, end) = StringChunkUtils::vm_range_to_host(
+                let (_start, end) = StringChunkUtils::vm_range_to_host(
                     (chunk_expr.start, chunk_expr.end),
                     chunk_list.len(),
                 );

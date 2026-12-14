@@ -1,16 +1,11 @@
-use std::borrow::Borrow;
 use std::collections::VecDeque;
-use std::io::Read;
 
 use binary_reader::BinaryReader;
 use binary_rw::{BinaryWriter, MemoryStream};
-use itertools::Itertools;
-use log::warn;
 
 use crate::director::lingo::datum::{Datum, DatumType};
 use crate::director::media::reader::MediaReader;
 use crate::director::media::writer::MediaWriter;
-use crate::player::cast_member::Media;
 use crate::player::datum_ref::DatumRef;
 
 use crate::player::allocator::{DatumAllocator, DatumAllocatorTrait};
@@ -188,9 +183,5 @@ pub fn static_datum_to_runtime(param: &StaticDatum, allocator: &mut DatumAllocat
             }
         }
         StaticDatum::Void => DatumRef::Void,
-        _ => {
-            warn!("⚠️ Unhandled StaticDatum type, using Void");
-            DatumRef::Void
-        }
     }
 }

@@ -50,8 +50,8 @@ pub enum HttpMethod {
 impl NetTask {
     pub fn new<'b>(id: u32, url: &str, resolved_url: &Url) -> NetTask {
         return NetTask {
-            id: id.clone().to_owned(),
-            url: url.clone().to_owned(),
+            id,
+            url: url.to_owned(),
             resolved_url: resolved_url.clone().to_owned(),
             method: HttpMethod::Get,
             post_data: None,
@@ -98,11 +98,11 @@ pub async fn fetch_net_task(
     let request = match task.method {
         HttpMethod::Get => web_sys::Request::new_with_str(&url_string.as_str()).unwrap(),
         HttpMethod::Post => {
-            let mut opts = web_sys::RequestInit::new();
-            opts.method("POST");
+            let opts = web_sys::RequestInit::new();
+            opts.set_method("POST");
 
             if let Some(post_data) = &task.post_data {
-                opts.body(Some(&JsValue::from_str(post_data)));
+                opts.set_body(&JsValue::from_str(post_data));
             }
 
             // Set Content-Type to form-urlencoded so servers populate
@@ -113,7 +113,7 @@ pub async fn fetch_net_task(
             headers
                 .set("Content-Type", "application/x-www-form-urlencoded")
                 .unwrap();
-            opts.headers(&headers);
+            opts.set_headers(&headers);
 
             web_sys::Request::new_with_str_and_init(&url_string.as_str(), &opts).unwrap()
         }

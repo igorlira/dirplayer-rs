@@ -15,7 +15,9 @@ use crate::{
 };
 
 #[derive(Clone)]
+#[allow(dead_code)]
 struct MenuItem {
+    #[allow(dead_code)]
     name: String,
     id: i32,
     checked: bool,

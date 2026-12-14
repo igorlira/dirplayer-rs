@@ -1,4 +1,5 @@
-#![allow(static_mut_ref)]
+#![allow(static_mut_refs)]
+#![allow(unknown_lints, async_fn_in_trait)]
 pub mod cursor;
 pub mod io;
 pub mod js_api;
@@ -7,7 +8,6 @@ pub mod rendering;
 pub mod rendering_gpu;
 pub mod utils;
 
-use async_std::task::spawn_local;
 use log::{debug, warn};
 use js_api::JsApi;
 use num::ToPrimitive;
@@ -2236,8 +2236,8 @@ fn trigger_browser_download(filename: &str, data: &[u8], mime_type: &str) {
     let array = Array::new();
     array.push(&uint8_array.buffer());
 
-    let mut options = web_sys::BlobPropertyBag::new();
-    options.type_(mime_type);
+    let options = web_sys::BlobPropertyBag::new();
+    options.set_type(mime_type);
 
     let blob = match web_sys::Blob::new_with_buffer_source_sequence_and_options(&array, &options) {
         Ok(b) => b,
