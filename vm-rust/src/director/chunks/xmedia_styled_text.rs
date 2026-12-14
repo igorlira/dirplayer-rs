@@ -339,7 +339,7 @@ pub fn parse_xmed(data: &[u8]) -> Result<XmedStyledText, String> {
         let decl_len_str = &header_str[16..20];
 
         // Parse key
-        let mut key = match u16::from_str_radix(key_str, 16) {
+        let key = match u16::from_str_radix(key_str, 16) {
             Ok(k) => k,
             Err(e) => {
                 debug!("Invalid section key '{}' at offset {}: {}", key_str, offset, e);
@@ -1594,7 +1594,7 @@ impl Default for ParagraphInfo {
 /// Parse Section 8 - Paragraph Runs (Alignment and paragraph formatting)
 /// - Alignment: Left (default), Center (byte[36]=0x31), Right (0x32), Justify (0x33)
 /// - Paragraph formatting: int25C[0-2], dword270, dword278, dword27C
-fn parse_section_8(data: &[u8], doc_version: i32) -> Result<ParagraphInfo, String> {
+fn parse_section_8(data: &[u8], _doc_version: i32) -> Result<ParagraphInfo, String> {
     debug!("Parsing paragraph runs: {} bytes", data.len());
 
     let mut info = ParagraphInfo::default();
@@ -1886,7 +1886,7 @@ fn parse_section_9(data: &[u8], doc_version: i32) -> Result<Vec<String>, String>
 
         // Read properties section by parsing with Packer to advance offset correctly
         let (kerning, anti_alias) = match read_font_properties(data, &mut offset, entry_idx, doc_version) {
-            Ok((font_style, anti_alias_val, kerning_val)) => {
+            Ok((_font_style, anti_alias_val, kerning_val)) => {
                 // Properties read successfully, offset now points to next entry
                 // Extract boolean values
                 let kerning = kerning_val > 0;
@@ -1934,7 +1934,7 @@ fn read_font_properties(data: &[u8], offset: &mut usize, entry_idx: usize, doc_v
         return Err(format!("Offset {} beyond data length {}", offset, data.len()));
     }
 
-    let start_offset = *offset;
+    let _start_offset = *offset;
 
     // Create a Packer starting at current offset
     let remaining_data = data[*offset..].to_vec();
@@ -1946,7 +1946,7 @@ fn read_font_properties(data: &[u8], offset: &mut usize, entry_idx: usize, doc_v
 
     let word82 = if packer.remaining() >= 2 { packer.unpack_num() as u16 } else { 0 };
 
-    let word84 = if packer.remaining() >= 2 { packer.unpack_num() as u16 } else { 0 };
+    let _word84 = if packer.remaining() >= 2 { packer.unpack_num() as u16 } else { 0 };
 
     let word88 = if packer.remaining() >= 2 { packer.unpack_num() as u16 } else { 0 };
 
@@ -1988,7 +1988,7 @@ fn read_font_properties(data: &[u8], offset: &mut usize, entry_idx: usize, doc_v
 
 /// Helper function to read a single font name using PgUnpackPtrBytes format
 /// Returns Ok(Some(name)) if found, Ok(None) if empty, Err if parse error
-fn read_font_name(data: &[u8], offset: &mut usize, entry_idx: usize, name_idx: usize) -> Result<Option<String>, String> {
+fn read_font_name(data: &[u8], offset: &mut usize, _entry_idx: usize, _name_idx: usize) -> Result<Option<String>, String> {
     if *offset >= data.len() {
         return Err(format!("Offset {} beyond data length {}", offset, data.len()));
     }

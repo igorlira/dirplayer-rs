@@ -1,4 +1,3 @@
-use std::collections::VecDeque;
 
 use log::debug;
 
@@ -772,7 +771,7 @@ impl CastMemberRefHandlers {
     }
 
     fn get_invalid_member_prop(
-        player: &mut DirPlayer,
+        _player: &mut DirPlayer,
         member_ref: &CastMemberRef,
         prop: Symbol,
     ) -> Result<Datum, ScriptError> {

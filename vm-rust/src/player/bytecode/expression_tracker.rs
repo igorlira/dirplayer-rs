@@ -88,7 +88,7 @@ impl StackExpressionTracker {
                     self.push_expr(expr.clone());
                     format!("<{}>", expr)
                 } else {
-                    self.push_expr(format!("CONST[{}]", literal_id)).clone();
+                    let _ = self.push_expr(format!("CONST[{}]", literal_id)).clone();
                     format!("<CONST[{}]>", literal_id)
                 }
             }
@@ -764,10 +764,10 @@ impl StackExpressionTracker {
             Datum::Symbol(s) => format!("#{}", s),
             Datum::Int(i) => format!("{}", i),
             Datum::Float(f) => format!("{}", f),
-            Datum::List(_, items, _) => {
+            Datum::List(_, _items, _) => {
                 format!("[...]")
             }
-            Datum::PropList(items, _) => {
+            Datum::PropList(_items, _) => {
                 format!("[...]")
             }
             Datum::Void => "VOID".to_string(),

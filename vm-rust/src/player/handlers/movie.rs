@@ -1,4 +1,4 @@
-use log::{debug, warn, error};
+use log::{debug, error};
 use crate::{
     director::lingo::datum::{Datum, DatumType},
     player::{
@@ -875,7 +875,7 @@ impl MovieHandlers {
         Ok(last_return_value)
     }
 
-    pub fn external_param_count(args: &Vec<DatumRef>) -> Result<DatumRef, ScriptError> {
+    pub fn external_param_count(_args: &Vec<DatumRef>) -> Result<DatumRef, ScriptError> {
         reserve_player_mut(|player| {
             let count = player.external_params.len() as i32;
             Ok(player.alloc_datum(Datum::Int(count)))
@@ -1517,7 +1517,7 @@ impl MovieHandlers {
         })
     }
 
-    pub fn halt(args: &Vec<DatumRef>) -> Result<DatumRef, ScriptError> {
+    pub fn halt(_args: &Vec<DatumRef>) -> Result<DatumRef, ScriptError> {
         reserve_player_mut(|player| {
             // Stop movie playback
             player.movie.current_frame = 1;

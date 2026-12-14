@@ -234,7 +234,6 @@ impl HavokPhysicsMemberHandlers {
                 let collisions: Vec<_> = state.collision_list_cache.iter().map(|c| {
                     (c.body_a.clone(), c.body_b.clone(), c.point, c.normal)
                 }).collect();
-                drop(member);  // Release borrow
                 let mut items = VecDeque::new();
                 for (na, nb, pt, nm) in collisions {
                     let sub_items: VecDeque<DatumRef> = VecDeque::from([
@@ -478,7 +477,6 @@ impl HavokPhysicsMemberHandlers {
                     }
                 }
             }
-            drop(member);
 
             // Now allocate datums (requires mutable player, no longer borrowing havok)
             let mut collision_cbs = Vec::new();
@@ -670,7 +668,7 @@ impl HavokPhysicsMemberHandlers {
         };
 
         // Read existing rigid body names and model transforms from the W3D scene
-        let (model_names, model_transforms): (Vec<Symbol>, std::collections::HashMap<Symbol, [f32; 16]>) = {
+        let (_model_names, model_transforms): (Vec<Symbol>, std::collections::HashMap<Symbol, [f32; 16]>) = {
             let w3d_member = player
                 .movie
                 .cast_manager
@@ -1289,7 +1287,6 @@ impl HavokPhysicsMemberHandlers {
         // Without this, Lingo sees a stale initial transform and wheel.ls's
         // `pCar.getModel().transform.inverse() * pRealWorldPos` produces garbage
         // local points → wrong torque lever arms → car flips.
-        drop(member);
         let w3d_ref = CastMemberRef { cast_lib: w3d_cast_lib, cast_member: w3d_cast_member };
         for (name, t) in &sync_data {
             if t.iter().any(|v| !v.is_finite()) { continue; }
@@ -1337,7 +1334,6 @@ impl HavokPhysicsMemberHandlers {
                 (rb.name, t)
             })
             .collect();
-        drop(member);
         let w3d_ref = CastMemberRef { cast_lib: w3d_cast_lib, cast_member: w3d_cast_member };
         for (name, t) in &sync_data {
             if t.iter().any(|v| !v.is_finite()) { continue; }

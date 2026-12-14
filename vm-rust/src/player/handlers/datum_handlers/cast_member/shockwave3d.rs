@@ -1259,7 +1259,7 @@ impl Shockwave3dMemberHandlers {
                                 d.symbol_value().unwrap_or_else(|_| Symbol::empty())
                             })
                             .unwrap_or_default();
-                        let handler_sym = args.get(1)
+                        let _handler_sym = args.get(1)
                             .map(|a| {
                                 let d = player.get_datum(a);
                                 d.symbol_value().unwrap_or_else(|_| Symbol::empty())
@@ -3266,9 +3266,9 @@ fn render_3d_to_rgba(
     canvas.set_height(height);
 
     let mut context_attrs = web_sys::WebGlContextAttributes::new();
-    context_attrs.alpha(true);
-    context_attrs.depth(true);
-    context_attrs.preserve_drawing_buffer(true); // needed for readPixels
+    context_attrs.set_alpha(true);
+    context_attrs.set_depth(true);
+    context_attrs.set_preserve_drawing_buffer(true); // needed for readPixels
 
     let gl: WebGl2RenderingContext = match canvas.get_context_with_context_options("webgl2", &context_attrs) {
         Ok(Some(ctx)) => match ctx.dyn_into() {

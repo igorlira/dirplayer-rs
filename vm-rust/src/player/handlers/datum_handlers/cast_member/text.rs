@@ -4,7 +4,7 @@ use log::{debug, warn};
 use crate::{
     director::{enums::TextInfo, lingo::{datum::{
         Datum, DatumType, StringChunkExpr, StringChunkSource, StringChunkType, datum_bool
-    }, decompiler::TokenType::Builtin}},
+    }, decompiler::TokenType::}},
     player::{
         DatumRef, DirPlayer, ScriptError, bitmap::{
             bitmap::{Bitmap, PaletteRef, get_system_default_palette},
@@ -1340,7 +1340,7 @@ impl TextMemberHandlers {
                     s
                 };
 
-                let (mut width, mut height) = if measure_with_canvas {
+                let (width, height) = if measure_with_canvas {
                     let font_size = preferred_font_size.unwrap_or(12);
                     FontMemberHandlers::measure_text_native_styled(
                         &text_data.text,
@@ -1938,7 +1938,7 @@ impl TextMemberHandlers {
                         .map(|t| (t.tab_type.clone(), t.position as i32))
                         .collect();
 
-                    let mut flush_line = |line: &str, line_char_offset: usize, y_pos: i32, bitmap: &mut Bitmap| {
+                    let flush_line = |line: &str, line_char_offset: usize, y_pos: i32, bitmap: &mut Bitmap| {
                         // Helper: width of a substring (character advances).
                         let segment_width = |s: &str| -> i32 {
                             s.chars()
@@ -2355,7 +2355,7 @@ impl TextMemberHandlers {
             ),
             "text" => borrow_member_mut(
                 member_ref,
-                |player| value.string_value(),
+                |_player| value.string_value(),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
                     let new_text = value?.trim_end_matches('\0').to_string();
@@ -2395,7 +2395,7 @@ impl TextMemberHandlers {
             ),
             "alignment" => borrow_member_mut(
                 member_ref,
-                |player| value.symbol_value(),
+                |_player| value.symbol_value(),
                 |cast_member, value| {
                     cast_member.member_type.as_text_mut().unwrap().alignment = value?.into_builtin_or_error()?;
                     Ok(())
@@ -2403,7 +2403,7 @@ impl TextMemberHandlers {
             ),
             "wordwrap" => borrow_member_mut(
                 member_ref,
-                |player| value.bool_value(),
+                |_player| value.bool_value(),
                 |cast_member, value| {
                     cast_member.member_type.as_text_mut().unwrap().word_wrap = value?;
                     Ok(())
@@ -2411,7 +2411,7 @@ impl TextMemberHandlers {
             ),
             "width" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     cast_member.member_type.as_text_mut().unwrap().width = value? as u16;
                     Ok(())
@@ -2419,7 +2419,7 @@ impl TextMemberHandlers {
             ),
             "font" => borrow_member_mut(
                 member_ref,
-                |player| value.string_value(),
+                |_player| value.string_value(),
                 |cast_member, value| {
                     let font_name = value?;
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
@@ -2432,7 +2432,7 @@ impl TextMemberHandlers {
             ),
             "fontsize" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     let size = value? as u16;
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
@@ -2489,7 +2489,7 @@ impl TextMemberHandlers {
             ),
             "fixedlinespace" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     cast_member
                         .member_type
@@ -2501,7 +2501,7 @@ impl TextMemberHandlers {
             ),
             "topspacing" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     cast_member.member_type.as_text_mut().unwrap().top_spacing = value? as i16;
                     Ok(())
@@ -2509,7 +2509,7 @@ impl TextMemberHandlers {
             ),
             "boxtype" => borrow_member_mut(
                 member_ref,
-                |player| value.symbol_value(),
+                |_player| value.symbol_value(),
                 |cast_member, value| {
                     cast_member.member_type.as_text_mut().unwrap().box_type = value?.into_builtin_or_error()?;
                     Ok(())
@@ -2517,7 +2517,7 @@ impl TextMemberHandlers {
             ),
             "antialias" => borrow_member_mut(
                 member_ref,
-                |player| value.bool_value(),
+                |_player| value.bool_value(),
                 |cast_member, value| {
                     cast_member.member_type.as_text_mut().unwrap().anti_alias = value?;
                     Ok(())
@@ -2525,7 +2525,7 @@ impl TextMemberHandlers {
             ),
             "html" => borrow_member_mut(
                 member_ref,
-                |player| value.string_value(),
+                |_player| value.string_value(),
                 |cast_member, value| {
                     let html_string = value?;
                     let spans = HtmlParser::parse_html(&html_string).map_err(|e| {
@@ -2695,7 +2695,7 @@ impl TextMemberHandlers {
             ),
             "height" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     let text_data = cast_member.member_type.as_text_mut().unwrap();
                     // Explicit `member.height = …` resizes even #adjust members
@@ -2707,7 +2707,7 @@ impl TextMemberHandlers {
             ),
             "forecolor" | "color" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     let color_val = value?;
                     // If value > 255, treat as RGB, otherwise as palette index
@@ -2737,7 +2737,7 @@ impl TextMemberHandlers {
             ),
             "bgcolor" | "backcolor" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     let color_val = value?;
                     // If value > 255, treat as RGB, otherwise as palette index
@@ -2754,7 +2754,7 @@ impl TextMemberHandlers {
             ),
             "lineheight" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     cast_member.member_type.as_text_mut().unwrap().fixed_line_space = value? as u16;
                     Ok(())
@@ -2763,7 +2763,7 @@ impl TextMemberHandlers {
             // TextInfo (3D text / D6+ text member) property setters
             "tunneldepth" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
                     if let Some(ref mut info) = text_member.info {
@@ -2774,7 +2774,7 @@ impl TextMemberHandlers {
             ),
             "beveldepth" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
                     if let Some(ref mut info) = text_member.info {
@@ -2785,7 +2785,7 @@ impl TextMemberHandlers {
             ),
             "smoothness" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
                     if let Some(ref mut info) = text_member.info {
@@ -2796,7 +2796,7 @@ impl TextMemberHandlers {
             ),
             "reflectivity" => borrow_member_mut(
                 member_ref,
-                |player| value.float_value().or_else(|_| value.int_value().map(|i| i as f64)),
+                |_player| value.float_value().or_else(|_| value.int_value().map(|i| i as f64)),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
                     if let Some(ref mut info) = text_member.info {
@@ -2807,7 +2807,7 @@ impl TextMemberHandlers {
             ),
             "beveltype" => borrow_member_mut(
                 member_ref,
-                |player| value.string_value(),
+                |_player| value.string_value(),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
                     if let Some(ref mut info) = text_member.info {
@@ -2824,7 +2824,7 @@ impl TextMemberHandlers {
             ),
             "displaymode" => borrow_member_mut(
                 member_ref,
-                |player| value.string_value(),
+                |_player| value.string_value(),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
                     if let Some(ref mut info) = text_member.info {
@@ -2840,7 +2840,7 @@ impl TextMemberHandlers {
             ),
             "directionalpreset" => borrow_member_mut(
                 member_ref,
-                |player| value.string_value(),
+                |_player| value.string_value(),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
                     if let Some(ref mut info) = text_member.info {
@@ -2864,7 +2864,7 @@ impl TextMemberHandlers {
             ),
             "texturetype" => borrow_member_mut(
                 member_ref,
-                |player| value.string_value(),
+                |_player| value.string_value(),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
                     if let Some(ref mut info) = text_member.info {
@@ -2881,7 +2881,7 @@ impl TextMemberHandlers {
             ),
             "directionalcolor" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
                     if let Some(ref mut info) = text_member.info {
@@ -2897,7 +2897,7 @@ impl TextMemberHandlers {
             ),
             "ambientcolor" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
                     if let Some(ref mut info) = text_member.info {
@@ -2912,7 +2912,7 @@ impl TextMemberHandlers {
             ),
             "specularcolor" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
                     if let Some(ref mut info) = text_member.info {
@@ -2975,7 +2975,7 @@ impl TextMemberHandlers {
             ),
             "texturemember" => borrow_member_mut(
                 member_ref,
-                |player| value.string_value(),
+                |_player| value.string_value(),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
                     if let Some(ref mut info) = text_member.info {
@@ -3014,7 +3014,7 @@ impl TextMemberHandlers {
             ),
             "editable" => borrow_member_mut(
                 member_ref,
-                |player| value.bool_value(),
+                |_player| value.bool_value(),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
                     if let Some(ref mut info) = text_member.info {
@@ -3025,7 +3025,7 @@ impl TextMemberHandlers {
             ),
             "autotab" => borrow_member_mut(
                 member_ref,
-                |player| value.bool_value(),
+                |_player| value.bool_value(),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
                     if let Some(ref mut info) = text_member.info {
@@ -3036,7 +3036,7 @@ impl TextMemberHandlers {
             ),
             "directtostage" => borrow_member_mut(
                 member_ref,
-                |player| value.bool_value(),
+                |_player| value.bool_value(),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
                     if let Some(ref mut info) = text_member.info {
@@ -3047,7 +3047,7 @@ impl TextMemberHandlers {
             ),
             "prerender" => borrow_member_mut(
                 member_ref,
-                |player| value.string_value(),
+                |_player| value.string_value(),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
                     if let Some(ref mut info) = text_member.info {
@@ -3064,7 +3064,7 @@ impl TextMemberHandlers {
             ),
             "savebitmap" => borrow_member_mut(
                 member_ref,
-                |player| value.bool_value(),
+                |_player| value.bool_value(),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
                     if let Some(ref mut info) = text_member.info {
@@ -3075,7 +3075,7 @@ impl TextMemberHandlers {
             ),
             "kerning" => borrow_member_mut(
                 member_ref,
-                |player| value.bool_value(),
+                |_player| value.bool_value(),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
                     if let Some(ref mut info) = text_member.info {
@@ -3086,7 +3086,7 @@ impl TextMemberHandlers {
             ),
             "kerningthreshold" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
                     if let Some(ref mut info) = text_member.info {
@@ -3097,7 +3097,7 @@ impl TextMemberHandlers {
             ),
             "usehypertextstyles" => borrow_member_mut(
                 member_ref,
-                |player| value.bool_value(),
+                |_player| value.bool_value(),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
                     if let Some(ref mut info) = text_member.info {
@@ -3108,7 +3108,7 @@ impl TextMemberHandlers {
             ),
             "antialiasthreshold" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
                     if let Some(ref mut info) = text_member.info {
@@ -3119,7 +3119,7 @@ impl TextMemberHandlers {
             ),
             "scrolltop" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
                     if let Some(ref mut info) = text_member.info {
@@ -3130,7 +3130,7 @@ impl TextMemberHandlers {
             ),
             "centerregpoint" => borrow_member_mut(
                 member_ref,
-                |player| value.bool_value(),
+                |_player| value.bool_value(),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
                     if text_member.info.is_none() {
@@ -3144,7 +3144,7 @@ impl TextMemberHandlers {
             ),
             "rtf" => borrow_member_mut(
                 member_ref,
-                |player| value.string_value(),
+                |_player| value.string_value(),
                 |cast_member, value| {
                     let rtf_string = value?;
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
@@ -3674,7 +3674,7 @@ impl TextMemberHandlers {
 
         // Flush the current run buffer to a StyledSpan with the current
         // style. Called before a style change OR before a `\par`.
-        let mut flush_run = |run_buf: &mut String,
+        let flush_run = |run_buf: &mut String,
                              run_style: &mut Option<HtmlStyle>,
                              spans: &mut Vec<StyledSpan>| {
             if !run_buf.is_empty() {

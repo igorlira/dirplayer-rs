@@ -4,7 +4,7 @@ pub mod reader;
 pub mod types;
 
 use std::collections::VecDeque;
-use async_std::{channel::Sender, task::spawn_local};
+use async_std::{channel::Sender, task::};
 use binary_reader::BinaryReader;
 use fxhash::FxHashMap;
 use itertools::Itertools;
@@ -149,7 +149,7 @@ impl MultiuserXtraManager {
         match handler_name.to_lowercase().as_str() {
             "setnetbufferlimits" => Ok(DatumRef::Void),
             "setnetmessagehandler" => {
-                let mut multiusr_manager = unsafe { MULTIUSER_XTRA_MANAGER_OPT.as_mut().unwrap() };
+                let multiusr_manager = unsafe { MULTIUSER_XTRA_MANAGER_OPT.as_mut().unwrap() };
                 let instance = multiusr_manager.instances.get_mut(&instance_id).unwrap();
                 reserve_player_mut(|player| {
                     let handler_symbol = player.get_datum(args.get(0).unwrap());
@@ -167,7 +167,7 @@ impl MultiuserXtraManager {
                 })
             }
             "connecttonetserver" => {
-                let mut multiusr_manager = unsafe { MULTIUSER_XTRA_MANAGER_OPT.as_mut().unwrap() };
+                let multiusr_manager = unsafe { MULTIUSER_XTRA_MANAGER_OPT.as_mut().unwrap() };
                 let instance = multiusr_manager.instances.get_mut(&instance_id).unwrap();
                 if let Some((handler_obj_ref, handler_symbol)) = &instance.net_message_handler {
                     let _handler_symbol = handler_symbol.clone();
@@ -392,7 +392,7 @@ impl MultiuserXtraManager {
                     // We just log a generic error message.
                     multiuser_log!("Multiuser: WebSocket error occurred (connection failed or aborted)");
 
-                    let mut multiusr_manager =
+                    let multiusr_manager =
                         unsafe { MULTIUSER_XTRA_MANAGER_OPT.as_mut().unwrap() };
                     if let Some(instance) = multiusr_manager.instances.get_mut(&instance_id) {
                         instance.dispatch_message(MultiuserMessage {
@@ -411,7 +411,7 @@ impl MultiuserXtraManager {
                     multiuser_log!("Multiuser: WebSocket closed - code: {}, reason: '{}', wasClean: {}",
                         e.code(), e.reason(), e.was_clean());
 
-                    let mut multiusr_manager =
+                    let multiusr_manager =
                         unsafe { MULTIUSER_XTRA_MANAGER_OPT.as_mut().unwrap() };
                     if let Some(instance) = multiusr_manager.instances.get_mut(&instance_id) {
                         instance.dispatch_message(MultiuserMessage {
@@ -499,7 +499,7 @@ impl MultiuserXtraManager {
                 Ok(DatumRef::Void)
             }
             "getnetmessage" => {
-                let mut multiusr_manager = unsafe { MULTIUSER_XTRA_MANAGER_OPT.as_mut().unwrap() };
+                let multiusr_manager = unsafe { MULTIUSER_XTRA_MANAGER_OPT.as_mut().unwrap() };
                 let instance = multiusr_manager.instances.get_mut(&instance_id).unwrap();
                 if let Some(message) = instance.next_message() {
                     reserve_player_mut(|player| {
@@ -562,7 +562,7 @@ impl MultiuserXtraManager {
                 }
             }
             "sendnetmessage" => {
-                let mut multiusr_manager = unsafe { MULTIUSER_XTRA_MANAGER_OPT.as_mut().unwrap() };
+                let multiusr_manager = unsafe { MULTIUSER_XTRA_MANAGER_OPT.as_mut().unwrap() };
                 let instance = multiusr_manager.instances.get_mut(&instance_id).unwrap();
                 reserve_player_mut(|player| {
                     // multiuser_log!("sendNetMessage: {:?}", msg_string);
@@ -682,7 +682,7 @@ impl MultiuserXtraManager {
 }
 
 pub fn borrow_multiuser_manager_mut<T>(callback: impl FnOnce(&mut MultiuserXtraManager) -> T) -> T {
-    let mut manager = unsafe { MULTIUSER_XTRA_MANAGER_OPT.as_mut().unwrap() };
+    let manager = unsafe { MULTIUSER_XTRA_MANAGER_OPT.as_mut().unwrap() };
     callback(&mut *manager)
 }
 

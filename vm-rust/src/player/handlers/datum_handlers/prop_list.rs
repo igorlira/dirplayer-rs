@@ -2,7 +2,6 @@ use std::collections::VecDeque;
 
 use log::debug;
 
-use crate::PLAYER_OPT;
 use crate::player::symbols::builtin::BuiltInSymbol;
 use crate::player::symbols::symbol::Symbol;
 use crate::{
@@ -539,7 +538,7 @@ impl PropListDatumHandlers {
                 let name_str = handler_name.as_str();
                 if name_str.starts_with("get") && name_str.len() > 3 {
                     let prop_name = &name_str[3..];
-                    let prop_name_camel = {
+                    let _prop_name_camel = {
                         let mut chars = prop_name.chars();
                         match chars.next() {
                             Some(c) => format!("{}{}", c.to_lowercase(), chars.as_str()),

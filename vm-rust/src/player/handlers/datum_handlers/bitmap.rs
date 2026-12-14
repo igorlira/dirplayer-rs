@@ -86,7 +86,7 @@ impl BitmapDatumHandlers {
                 let palettes = player.movie.cast_manager.palettes();
 
                 // Get bitmap palette and resolve color in one scope
-                let (target_rgb, bitmap_palette) = {
+                let (target_rgb, _bitmap_palette) = {
                     let bitmap = player
                         .bitmap_manager
                         .get_bitmap(*bitmap_ref)

@@ -18,7 +18,7 @@ pub trait DirectorProperty: Clone + PartialEq {
     fn default() -> Self;
 
     /// resolve with previous value (delta-aware)
-    fn resolve_with_prev(raw: Self::Raw, prev: Option<&Self>) -> Self {
+    fn resolve_with_prev(raw: Self::Raw, _prev: Option<&Self>) -> Self {
         Self::resolve_raw(raw)
     }
     

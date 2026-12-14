@@ -302,7 +302,7 @@ pub fn parse_pfr1_font_with_target(data: &[u8], target_em_px: i32) -> Result<Pfr
 
                 // Diagnostic: dump parsed contour info for FFF Reaction font
                 if debug_reaction && char_code >= 32 && char_code < 127 {
-                    let ch = char_code as u8 as char;
+                    let _ch = char_code as u8 as char;
                     let n_contours = outline_glyph.contours.len();
                     let n_pts: usize = outline_glyph.contours.iter().map(|c| c.commands.len()).sum();
                     if n_contours > 0 {

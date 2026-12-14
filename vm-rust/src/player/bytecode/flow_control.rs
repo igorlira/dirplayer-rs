@@ -1,9 +1,9 @@
 use crate::{
-    director::lingo::datum::{Datum, DatumType},
+    director::lingo::datum::{Datum},
     player::{
-        HandlerExecutionResult, PLAYER_OPT, ScriptError, compare::datum_is_zero, datum_formatting::format_datum, datum_ref::DatumRef, handlers::datum_handlers::{
+        HandlerExecutionResult, ScriptError, compare::datum_is_zero, datum_formatting::format_datum, datum_ref::DatumRef, handlers::datum_handlers::{
             player_call_datum_handler, script_instance::ScriptInstanceUtils,
-        }, player_call_script_handler_raw_args, player_ext_call, player_handle_scope_return, reserve_player_mut, reserve_player_ref, scope::StackDatum, script::{get_current_handler_def, get_current_script, get_name}, symbols::symbol::Symbol
+        }, player_ext_call, reserve_player_mut, reserve_player_ref, scope::StackDatum, script::{get_current_handler_def, get_current_script, get_name}, symbols::symbol::Symbol
     },
 };
 
@@ -242,7 +242,7 @@ impl FlowControlBytecodeHandler {
 
             // if first arg is a script or script instance and has a handler by the same name
             // use that handler instead
-            let mut receiver;
+            let receiver;
             let receiver_handler =
                 ScriptInstanceUtils::get_handler_from_first_arg(&args, handler_name);
             if receiver_handler.is_some() {

@@ -6,7 +6,7 @@ use crate::{
     CastMemberRef, director::{
         file::DirectorFile,
         lingo::datum::{Datum, datum_bool},
-    }, player::{ColorRef, ScriptInstanceRef, symbols::{builtin::{self, BuiltInSymbol}, symbol::Symbol}}, reserve_player_mut, reserve_player_ref, utils::PATH_SEPARATOR
+    }, player::{ColorRef, ScriptInstanceRef, symbols::{builtin::{BuiltInSymbol}, symbol::Symbol}}, reserve_player_mut, reserve_player_ref, utils::PATH_SEPARATOR
 };
 
 use super::{
@@ -459,7 +459,7 @@ impl Movie {
         &mut self,
         prop: Symbol,
         value: Datum,
-        datums: &DatumAllocator,
+        _datums: &DatumAllocator,
     ) -> Result<(), ScriptError> {
         let builtin_prop = prop.into_builtin_or_error()?;
         match builtin_prop {

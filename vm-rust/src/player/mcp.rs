@@ -14,7 +14,7 @@ use crate::{director::{
 }, player::{datum_formatting::format_concrete_datum_with_depth, symbols::symbol::Symbol}};
 
 use super::{
-    allocator::{DatumAllocatorTrait, ScriptInstanceAllocatorTrait},
+    allocator::{ScriptInstanceAllocatorTrait},
     cast_lib::{CastLib, CastMemberRef},
     datum_ref::DatumId,
     script::Script,

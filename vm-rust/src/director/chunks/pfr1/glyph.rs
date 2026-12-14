@@ -1064,7 +1064,7 @@ impl<'a> Pfr1HeaderParser<'a> {
     }
 
     /// Read flag nibble with caching
-    fn read_ce9d_flag_nibble_cached(&mut self, mut aligned: bool, mut cache: i32, mut count: i32) -> (i32, bool, i32, i32) {
+    fn read_ce9d_flag_nibble_cached(&mut self, mut aligned: bool, cache: i32, count: i32) -> (i32, bool, i32, i32) {
         if count > 0 {
             // Use cached flag bits (shift right by 1 each time)
             let v13 = (cache >> 1) & 0x7F;
@@ -2365,10 +2365,10 @@ impl<'a> Pfr1HeaderParser<'a> {
         let (tx2, ty2) = self.transform_point(x2, y2);
         let (tx3, ty3) = self.transform_point(x3, y3);
 
-        let (mut fx0, mut fy0) = self.apply_transform_flags_with_raw(x0, y0, tx0, ty0);
-        let (mut fx1, mut fy1) = self.apply_transform_flags_with_raw(x1, y1, tx1, ty1);
-        let (mut fx2, mut fy2) = self.apply_transform_flags_with_raw(x2, y2, tx2, ty2);
-        let (mut fx3, mut fy3) = self.apply_transform_flags_with_raw(x3, y3, tx3, ty3);
+        let (fx0, fy0) = self.apply_transform_flags_with_raw(x0, y0, tx0, ty0);
+        let (fx1, fy1) = self.apply_transform_flags_with_raw(x1, y1, tx1, ty1);
+        let (fx2, fy2) = self.apply_transform_flags_with_raw(x2, y2, tx2, ty2);
+        let (fx3, fy3) = self.apply_transform_flags_with_raw(x3, y3, tx3, ty3);
 
         let sx0 = fx0 as f32 * self.orus_zero_scale;
         let sy0 = fy0 as f32 * self.orus_zero_scale;
@@ -2946,14 +2946,14 @@ impl<'a> Pfr1DirectParser<'a> {
         let mut cur_x: f32 = 0.0;
         let mut cur_y: f32 = 0.0;
 
-        let mut finish_contour = |contours: &mut Vec<PfrContour>, current: &mut PfrContour| {
+        let finish_contour = |contours: &mut Vec<PfrContour>, current: &mut PfrContour| {
             if !current.commands.is_empty() {
                 contours.push(current.clone());
                 current.commands.clear();
             }
         };
 
-        let mut read_coord_pair = |data: &[u8], pos: &mut usize| -> (f32, f32) {
+        let read_coord_pair = |data: &[u8], pos: &mut usize| -> (f32, f32) {
             let mut x = 0.0f32;
             let mut y = 0.0f32;
             if *pos < data.len() {

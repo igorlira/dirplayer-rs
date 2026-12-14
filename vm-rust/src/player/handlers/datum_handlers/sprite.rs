@@ -1404,7 +1404,6 @@ impl SpriteDatumHandlers {
                 // Creates new behavior instances from member refs and serialised
                 // property lists, then replaces the sprite's script_instance_list.
                 use super::script::ScriptDatumHandlers;
-                use crate::player::ci_string::CiString;
 
                 reserve_player_mut(|player| {
                     let sprite_num = player.get_datum(datum).to_sprite_ref()?;

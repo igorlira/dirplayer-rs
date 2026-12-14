@@ -292,7 +292,7 @@ fn rasterize_glyph_to_bitmap_oversampled(
     let bytes_per_row = (width + 7) / 8;
     let mut bitmap = vec![0u8; bytes_per_row * height];
 
-    let block = oversample * oversample;
+    let _block = oversample * oversample;
     let threshold = 1; // any sub-pixel filled → pixel filled (captures thin strokes)
 
     for y in 0..height {

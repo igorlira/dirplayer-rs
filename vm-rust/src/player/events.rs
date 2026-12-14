@@ -14,7 +14,7 @@ use super::{
     cast_lib::CastMemberRef, handlers::datum_handlers::script_instance::ScriptInstanceUtils,
     player_call_script_handler, player_semaphone, reserve_player_ref,
     script_ref::ScriptInstanceRef, DatumRef, ScriptError, ScriptErrorCode, ScriptReceiver,
-    PLAYER_EVENT_TX, score::ScoreRef,
+    score::ScoreRef,
 };
 
 pub enum PlayerVMEvent {

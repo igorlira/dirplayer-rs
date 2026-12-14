@@ -19,7 +19,7 @@ use crate::{
         bitmap::bitmap::PaletteRef,
         cast_lib::CastMemberRef,
         cast_member::{CastMember, CastMemberType, ScriptMember},
-        datum_formatting::{format_concrete_datum, format_datum, format_float_with_precision, format_numeric_value},
+        datum_formatting::{format_concrete_datum, format_datum, format_float_with_precision},
         datum_ref::{DatumId, DatumRef},
         handlers::datum_handlers::cast_member_ref::CastMemberRefHandlers,
         score::get_channel_number_from_index,

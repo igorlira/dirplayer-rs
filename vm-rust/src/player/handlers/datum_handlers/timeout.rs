@@ -23,7 +23,7 @@ impl TimeoutDatumHandlers {
         }
     }
 
-    fn set_at(datum: &DatumRef, args: &Vec<DatumRef>) -> Result<DatumRef, ScriptError> {
+    fn set_at(_datum: &DatumRef, args: &Vec<DatumRef>) -> Result<DatumRef, ScriptError> {
         // TimeoutInstance needs to support setAt for #ancestor to work with Object Manager
         // We silently ignore ancestor setting since timeouts don't use ancestor chains
         reserve_player_ref(|player| {

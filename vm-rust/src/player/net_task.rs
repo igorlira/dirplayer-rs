@@ -99,10 +99,10 @@ pub async fn fetch_net_task(
         HttpMethod::Get => web_sys::Request::new_with_str(&url_string.as_str()).unwrap(),
         HttpMethod::Post => {
             let mut opts = web_sys::RequestInit::new();
-            opts.method("POST");
+            opts.set_method("POST");
 
             if let Some(post_data) = &task.post_data {
-                opts.body(Some(&JsValue::from_str(post_data)));
+                opts.set_body(Some(&JsValue::from_str(post_data)));
             }
 
             // Set Content-Type to form-urlencoded so servers populate
@@ -113,7 +113,7 @@ pub async fn fetch_net_task(
             headers
                 .set("Content-Type", "application/x-www-form-urlencoded")
                 .unwrap();
-            opts.headers(&headers);
+            opts.set_headers(&headers);
 
             web_sys::Request::new_with_str_and_init(&url_string.as_str(), &opts).unwrap()
         }

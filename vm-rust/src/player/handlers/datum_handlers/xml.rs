@@ -929,7 +929,7 @@ impl XmlDatumHandlers {
                 Ok(player.alloc_datum(Datum::Void))
             }
             Some(BuiltInSymbol::LastChild) => {
-                if let Some(node) = player.xml_nodes.get(&xml_id) {
+                if let Some(_node) = player.xml_nodes.get(&xml_id) {
                     let children = XmlHelper::get_node_children(player, xml_id);
                     if let Some(last_child) = children.last() {
                         return Ok(last_child.clone());

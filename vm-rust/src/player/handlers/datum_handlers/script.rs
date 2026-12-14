@@ -3,7 +3,7 @@ use log::error;
 use crate::{
     director::lingo::datum::{Datum, DatumType, datum_bool},
     player::{
-        DatumRef, ScriptError, ScriptErrorCode, allocator::ScriptInstanceAllocatorTrait, cast_lib::CastMemberRef, player_call_script_handler, player_handle_scope_return, reserve_player_mut, reserve_player_ref, script::{ScriptInstance, get_lctx_for_script}, script_ref::ScriptInstanceRef, symbols::{builtin::BuiltInSymbol, symbol::Symbol}
+        DatumRef, ScriptError, ScriptErrorCode, allocator::ScriptInstanceAllocatorTrait, cast_lib::CastMemberRef, player_call_script_handler, player_handle_scope_return, reserve_player_mut, reserve_player_ref, script::{ScriptInstance, get_lctx_for_script}, script_ref::ScriptInstanceRef, symbols::{builtin::symbol::Symbol}
     },
 };
 pub struct ScriptDatumHandlers {}
@@ -156,7 +156,7 @@ impl ScriptDatumHandlers {
         }
     }
 
-    pub fn handlers(datum: &DatumRef, args: &Vec<DatumRef>) -> Result<DatumRef, ScriptError> {
+    pub fn handlers(datum: &DatumRef, _args: &Vec<DatumRef>) -> Result<DatumRef, ScriptError> {
         reserve_player_mut(|player| {
             let script_ref = match player.get_datum(datum) {
                 Datum::ScriptRef(script_ref) => script_ref,

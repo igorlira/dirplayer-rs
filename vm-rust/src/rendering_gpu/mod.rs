@@ -71,7 +71,7 @@ pub trait Renderer {
     /// Render a single sprite in isolation on a transparent background
     /// and return the canvas data URL. The sprite is rendered at its
     /// normal stage position but nothing else is drawn.
-    fn draw_sprite_isolated(&mut self, player: &mut DirPlayer, channel_num: i16) {
+    fn draw_sprite_isolated(&mut self, player: &mut DirPlayer, _channel_num: i16) {
         // Default: just draw the full frame (callers crop).
         // Backends can override for a true isolated render.
         self.draw_frame(player);

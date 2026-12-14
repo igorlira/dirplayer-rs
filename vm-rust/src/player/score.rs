@@ -414,7 +414,7 @@ impl Score {
 
     pub async fn initialize_behavior_defaults_async(
         script_instance_ref: ScriptInstanceRef,
-        sprite_num: u32,
+        _sprite_num: u32,
     ) -> Result<(), ScriptError> {
         let instance_datum_ref = reserve_player_mut(|player| {
             player.alloc_datum(Datum::ScriptInstanceRef(script_instance_ref.clone()))
@@ -903,7 +903,7 @@ impl Score {
             .collect();
 
         // Initialize sprite properties (member, position, etc.)
-        for (i, (span, channel_index, data)) in span_init_data.iter().enumerate() {
+        for (i, (span, _channel_index, data)) in span_init_data.iter().enumerate() {
             let sprite_num = span.channel_number as i16;
             let sprite: &mut Sprite = self.get_sprite_mut(sprite_num);
             sprite.entered = true;
@@ -1753,7 +1753,7 @@ impl Score {
                     );
 
                     // Skip this behavior if creation failed (script not found)
-                    let (script_instance_ref, datum_ref) = match behavior_result {
+                    let (_script_instance_ref, datum_ref) = match behavior_result {
                         Some(result) => result,
                         None => {
                             debug!("Skipping behavior from cast {}/{} - script not found",
@@ -1974,7 +1974,7 @@ impl Score {
                             default_cast_lib,
                         );
 
-                        let (script_instance_ref, datum_ref) = match behavior_result {
+                        let (_script_instance_ref, datum_ref) = match behavior_result {
                             Some(result) => result,
                             None => {
                                 debug!("Skipping spriteDetail behavior from cast {}/{} - script not found",
@@ -2102,7 +2102,7 @@ impl Score {
                 } else {
                     data.cast_lib as i32
                 };
-                let sprite_member = CastMemberRef {
+                let _sprite_member = CastMemberRef {
                     cast_lib: sprite_cast_lib,
                     cast_member: data.cast_member as i32,
                 };
@@ -2119,7 +2119,7 @@ impl Score {
                 );
 
                 match behavior_result {
-                    Some((script_instance_ref, datum_ref)) => {
+                    Some((_script_instance_ref, datum_ref)) => {
                         let actual_instance_ref = reserve_player_mut(|player| {
                             let datum = player.get_datum(&datum_ref);
                             match datum {
@@ -2172,7 +2172,7 @@ impl Score {
                         let score_ref_clone = score_ref.clone();
                         reserve_player_mut(|player| {
                             let sprite_num = channel_num as i16;
-                            let sprite = match &score_ref_clone {
+                            let _sprite = match &score_ref_clone {
                                 ScoreRef::Stage => {
                                     player.movie.score.get_sprite_mut(sprite_num)
                                 }
@@ -2420,7 +2420,7 @@ impl Score {
                 );
 
                 // Skip if creation failed (script not found)
-                let (script_instance_ref, datum_ref) = match behavior_result {
+                let (_script_instance_ref, datum_ref) = match behavior_result {
                     Some(result) => result,
                     None => {
                         debug!("Skipping frame script from cast {}/{} - script not found",
@@ -4566,7 +4566,7 @@ pub fn sprite_set_prop(sprite_id: i16, prop_name: Symbol, value: Datum) -> Resul
         ),
         Some(BuiltInSymbol::Stretch) => borrow_sprite_mut(
             sprite_id,
-            |player| value.int_value(),
+            |_player| value.int_value(),
             |sprite, value| {
                 sprite.stretch = value?;
                 Ok(())
@@ -4574,7 +4574,7 @@ pub fn sprite_set_prop(sprite_id: i16, prop_name: Symbol, value: Datum) -> Resul
         ),
         Some(BuiltInSymbol::LocH) => borrow_sprite_mut(
             sprite_id,
-            |player| value.int_value(),
+            |_player| value.int_value(),
             |sprite, value| {
                 let val = value?;
                 sprite.loc_h = val;
@@ -4583,7 +4583,7 @@ pub fn sprite_set_prop(sprite_id: i16, prop_name: Symbol, value: Datum) -> Resul
         ),
         Some(BuiltInSymbol::LocV) => borrow_sprite_mut(
             sprite_id,
-            |player| value.int_value(),
+            |_player| value.int_value(),
             |sprite, value| {
                 let val = value?;
                 sprite.loc_v = val;
@@ -4597,7 +4597,7 @@ pub fn sprite_set_prop(sprite_id: i16, prop_name: Symbol, value: Datum) -> Resul
             }
             borrow_sprite_mut(
                 sprite_id,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |sprite, value| {
                     sprite.loc_z = value?;
                     Ok(())
@@ -4606,7 +4606,7 @@ pub fn sprite_set_prop(sprite_id: i16, prop_name: Symbol, value: Datum) -> Resul
         }
         Some(BuiltInSymbol::Width) => borrow_sprite_mut(
             sprite_id,
-            |player| value.int_value(),
+            |_player| value.int_value(),
             |sprite, value| {
                 sprite.width = value?;
                 sprite.has_size_changed = true;
@@ -4619,7 +4619,7 @@ pub fn sprite_set_prop(sprite_id: i16, prop_name: Symbol, value: Datum) -> Resul
         ),
         Some(BuiltInSymbol::Height) => borrow_sprite_mut(
             sprite_id,
-            |player| value.int_value(),
+            |_player| value.int_value(),
             |sprite, value| {
                 sprite.height = value?;
                 sprite.has_size_changed = true;
@@ -4685,7 +4685,7 @@ pub fn sprite_set_prop(sprite_id: i16, prop_name: Symbol, value: Datum) -> Resul
         ),
         Some(BuiltInSymbol::Ink) => borrow_sprite_mut(
             sprite_id,
-            |player| value.int_value(),
+            |_player| value.int_value(),
             |sprite, value| {
                 sprite.ink = value?;
                 Ok(())
@@ -4693,7 +4693,7 @@ pub fn sprite_set_prop(sprite_id: i16, prop_name: Symbol, value: Datum) -> Resul
         ),
         Some(BuiltInSymbol::Blend) => borrow_sprite_mut(
             sprite_id,
-            |player| value.int_value(),
+            |_player| value.int_value(),
             |sprite, value| {
                 sprite.blend = value?;
                 sprite.has_blend_mod = true;
@@ -4919,7 +4919,7 @@ pub fn sprite_set_prop(sprite_id: i16, prop_name: Symbol, value: Datum) -> Resul
         ),
         Some(BuiltInSymbol::MemberNum) => borrow_sprite_mut(
             sprite_id,
-            |player| value.int_value(),
+            |_player| value.int_value(),
             |sprite, value| {
                 let value = value?;
                 // Check if value looks like a slot number (cast_lib << 16 | cast_member)
@@ -4942,7 +4942,7 @@ pub fn sprite_set_prop(sprite_id: i16, prop_name: Symbol, value: Datum) -> Resul
         ),
         Some(BuiltInSymbol::CastNum) => borrow_sprite_mut(
             sprite_id,
-            |player| value.int_value(),
+            |_player| value.int_value(),
             |sprite, value| {
                 let value = value?;
                 let new_member_ref =
@@ -5009,7 +5009,7 @@ pub fn sprite_set_prop(sprite_id: i16, prop_name: Symbol, value: Datum) -> Resul
         Some(BuiltInSymbol::Loc) => borrow_sprite_mut(
             sprite_id,
             // flag (D6+) so the sprite-mut closure doesn't need to re-borrow.
-            |player| Ok::<_, ScriptError>(value.clone()),
+            |_player| Ok::<_, ScriptError>(value.clone()),
             |sprite, prep| -> Result<(), ScriptError> {
                 let value = prep?;
                 match value {
@@ -5262,7 +5262,7 @@ pub fn sprite_set_prop(sprite_id: i16, prop_name: Symbol, value: Datum) -> Resul
         ),
         Some(BuiltInSymbol::Constraint) => borrow_sprite_mut(
             sprite_id,
-            |player| value.int_value(),
+            |_player| value.int_value(),
             |sprite, value| {
                 let val = value?;
                 sprite.constraint = val;

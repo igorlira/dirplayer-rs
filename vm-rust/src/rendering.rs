@@ -5,8 +5,6 @@ use std::{
     rc::Rc,
 };
 
-use async_std::task::spawn_local;
-use chrono::Local;
 use itertools::Itertools;
 use log::{debug, warn};
 use wasm_bindgen::{prelude::*, Clamped};
@@ -29,7 +27,7 @@ use crate::{
         score::{
             get_concrete_sprite_rect, get_score, get_score_sprite, get_sprite_at, ScoreRef,
         },
-        sprite::{ColorRef, CursorRef, Sprite},
+        sprite::{ColorRef, Sprite},
         DirPlayer, PLAYER_OPT,
     },
 };
@@ -1276,7 +1274,7 @@ fn render_filmloop_from_channel_data(
                 // applies to the composited filmloop bitmap as a whole (at
                 // the stage layer), it does NOT cascade down to override
                 // individual child inks.
-                let (mut ink, sprite_color, sprite_bg_color) = {
+                let (ink, sprite_color, sprite_bg_color) = {
                     let (fg, bg) = resolve_filmloop_child_colors(&data);
                     // Mask off bit 7 (stretch flag) from the ink byte.
                     ((data.ink as u32) & 0x3F, fg, bg)
@@ -2046,7 +2044,7 @@ pub fn render_score_to_bitmap_with_offset(
                 // colour. The score's bgColor for such a sprite is whatever
                 // the author left there, usually white, so a GIF with any
                 // other background drew as a solid box. Prefer the member's.
-                let bg_color = match sprite.member.as_ref() {
+                let _bg_color = match sprite.member.as_ref() {
                     Some(m) if crate::player::gif::is_gif_member(player, m.cast_lib, m.cast_member) => {
                         player.movie.cast_manager.find_member_by_ref(m)
                             .map(|mem| mem.bg_color.clone())
@@ -3562,7 +3560,7 @@ impl PlayerCanvasRenderer {
             bitmap.width.into(),
             bitmap.height.into(),
         );
-        self.ctx2d.set_fill_style(&safe_js_string("white"));
+        self.ctx2d.set_fill_style_with_str("white");
         match image_data {
             Ok(image_data) => {
                 self.ctx2d.put_image_data(&image_data, 0.0, 0.0).unwrap();

@@ -7,7 +7,6 @@ pub mod rendering;
 pub mod rendering_gpu;
 pub mod utils;
 
-use async_std::task::spawn_local;
 use log::{debug, warn};
 use js_api::JsApi;
 use num::ToPrimitive;
@@ -2237,7 +2236,7 @@ fn trigger_browser_download(filename: &str, data: &[u8], mime_type: &str) {
     array.push(&uint8_array.buffer());
 
     let mut options = web_sys::BlobPropertyBag::new();
-    options.type_(mime_type);
+    options.set_type(mime_type);
 
     let blob = match web_sys::Blob::new_with_buffer_source_sequence_and_options(&array, &options) {
         Ok(b) => b,

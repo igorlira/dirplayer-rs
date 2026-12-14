@@ -17,7 +17,6 @@ use crate::{
 };
 
 use crate::player::FontManager;
-use crate::player::ci_string::{CiStr, CiString};
 use crate::player::font::FontRef;
 
 use super::{
@@ -469,7 +468,7 @@ impl CastManager {
         &self,
         member_name_or_num: &Datum,
         cast_name_or_num: Option<&Datum>,
-        datums: &DatumAllocator,
+        _datums: &DatumAllocator,
     ) -> Result<Option<CastMemberRef>, ScriptError> {
         // --- Determine cast library ---
         let cast_lib = if cast_name_or_num.is_none()
@@ -854,7 +853,6 @@ impl CastManager {
 
     /// Load all font cast members into the font manager
     pub fn load_fonts_into_manager(&self, font_manager: &mut FontManager) {
-        use web_sys::console;
 
         let mut loaded_count = 0;
         let mut skipped_count = 0;
