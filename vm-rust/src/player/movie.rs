@@ -615,7 +615,7 @@ impl Movie {
             // read/write) toggles whether Flash cast members mix their audio into the
             // Score sound channels — a Windows-only playback nuance. dirplayer uses
             // WebAudio, so we accept the set without acting on it.
-            | BuiltInSymbol::SoundMixMedia => {
+            => {
                 // Anim props that are set via property_type 0x07 - accept silently
                 Ok(())
             },

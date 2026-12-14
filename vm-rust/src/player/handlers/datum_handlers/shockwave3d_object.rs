@@ -3032,7 +3032,7 @@ impl Shockwave3dObjectDatumHandlers {
                                     // Walk parent chain
                                     let mut result = local;
                                     let mut current_parent = node.parent_name.clone();
-                                    let mut depth = 0u32;
+                                    let mut _depth = 0u32;
                                     // Hoisted: `Symbol::from_str("world")` in the
                                     // loop condition ran a `to_lowercase()`
                                     // allocation plus an interner lookup on EVERY
@@ -3044,7 +3044,7 @@ impl Shockwave3dObjectDatumHandlers {
                                             let pt = get_node_transform(player, &member_ref, pn.name);
                                             result = mat4_mul_f32(&pt, &result);
                                             current_parent = pn.parent_name.clone();
-                                            depth += 1;
+                                            _depth += 1;
                                         } else { break; }
                                     }
                                     result
@@ -4199,9 +4199,9 @@ impl Shockwave3dObjectDatumHandlers {
                                     let vy = world_pt[1] - cam_t[13];
                                     let vz = world_pt[2] - cam_t[14];
                                     // Perspective divide
-                                    let depth = (cam_t[8]*vx + cam_t[9]*vy + cam_t[10]*vz).abs().max(0.01);
-                                    let ndx = (cam_t[0]*vx + cam_t[1]*vy + cam_t[2]*vz) / depth;
-                                    let ndy = (cam_t[4]*vx + cam_t[5]*vy + cam_t[6]*vz) / depth;
+                                    let _depth = (cam_t[8]*vx + cam_t[9]*vy + cam_t[10]*vz).abs().max(0.01);
+                                    let ndx = (cam_t[0]*vx + cam_t[1]*vy + cam_t[2]*vz) / _depth;
+                                    let ndy = (cam_t[4]*vx + cam_t[5]*vy + cam_t[6]*vz) / _depth;
                                     // NDC to screen: center of viewport + NDC offset
                                     (vw * 0.5 + ndx * vw * 0.5, vh * 0.5 - ndy * vh * 0.5)
                                 } else {

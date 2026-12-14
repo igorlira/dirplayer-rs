@@ -184,9 +184,5 @@ pub fn static_datum_to_runtime(param: &StaticDatum, allocator: &mut DatumAllocat
             }
         }
         StaticDatum::Void => DatumRef::Void,
-        _ => {
-            warn!("⚠️ Unhandled StaticDatum type, using Void");
-            DatumRef::Void
-        }
     }
 }

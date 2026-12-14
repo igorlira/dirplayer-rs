@@ -4552,10 +4552,10 @@ void main() {
                     gl.uniform1f(shader.u_opacity.as_ref(), 1.0);
                 }
                 let mut tex_bound = false;
-                let mut has_lightmap_layer = false;
+                let mut _has_lightmap_layer = false;
                 if let Some(gpu_data) = self.member_data.get(member_key) {
                     let layers = Self::find_texture_layers(&w3d_shader.texture_layers, gpu_data, w3d_shader.shader_type);
-                    has_lightmap_layer = !layers.extra_layers.is_empty();
+                    _has_lightmap_layer = !layers.extra_layers.is_empty();
                     tex_bound = Self::bind_texture_layers(gl, shader, &layers);
                 }
                 let is_prim = res_info.and_then(|r| r.primitive_type.as_ref()).is_some();

@@ -657,9 +657,6 @@ pub fn subtract_datums(
         }
         (Datum::Void, Datum::Int(r)) => Ok(Datum::Float(0.0 - (*r as f64))),
         (Datum::Void, Datum::Float(r)) => Ok(Datum::Float(0.0 - r)),
-        (Datum::Void, Datum::Void) => Ok(Datum::Int(0)),
-        (Datum::Int(l), Datum::Void) => Ok(Datum::Float((*l as f64) - 0.0)),
-        (Datum::Float(l), Datum::Void) => Ok(Datum::Float(*l - 0.0)),
         (Datum::Void, some) => Ok(some.clone()),
         (some, Datum::Void) => Ok(some.clone()),
         _ => Err(ScriptError::new(format!(
@@ -1094,7 +1091,6 @@ pub fn divide_datums(
             }
             Datum::List(list_type.clone(), result_items, *sorted)
         }
-        (Datum::Void, _) => Datum::Int(0),
         // A color combined with a scalar coerces to its packed integer value
         // (Director: rgb(r,g,b) → r<<16|g<<8|b, paletteIndex → index). unicraft's
         // terrainPreview samples a heightmap via `getPixel(x,y) / 65536.0` (no
@@ -1108,20 +1104,6 @@ pub fn divide_datums(
             if d == 0 { Datum::Int(0) } else { Datum::Int(*l / d) }
         }
         (Datum::Float(l), Datum::ColorRef(c)) => Datum::Float(l / color_ref_to_i32(c) as f64),
-        (Datum::List(_, list, _), Datum::Int(_) | Datum::Float(_)) => {
-            let mut result = VecDeque::new();
-            for item in list {
-                let a_val = player.get_datum(item).clone();
-                let b_val = right.clone();
-                let quot = divide_datums(
-                    player.alloc_datum(a_val),
-                    player.alloc_datum(b_val),
-                    player,
-                )?;
-                result.push_back(player.alloc_datum(quot));
-            }
-            Datum::List(DatumType::List, result, false)
-        }
         _ => {
             return Err(ScriptError::new(format!(
                 "Div operator only works with ints and floats (Provided: {} and {})",

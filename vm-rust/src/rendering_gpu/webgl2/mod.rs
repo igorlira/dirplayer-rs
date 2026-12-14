@@ -6228,7 +6228,7 @@ impl WebGL2Renderer {
         let force_bitmap = glyph_pref == GlyphPreference::Bitmap || glyph_pref == GlyphPreference::Outline;
         // Force native rendering when tab stops are present — bitmap path doesn't handle tabs
         let force_native = glyph_pref == GlyphPreference::Native || !tab_stops.is_empty();
-        let mut synthetic_spans: Option<Vec<StyledSpan>> = None;
+        let mut _synthetic_spans: Option<Vec<StyledSpan>> = None;
         let spans_for_native: Option<&Vec<StyledSpan>> = if force_bitmap && tab_stops.is_empty() {
             // Force bitmap rendering for everything
             None
@@ -6252,11 +6252,11 @@ impl WebGL2Renderer {
                 style.bold = bold;
                 style.italic = italic;
                 style.underline = underline;
-                synthetic_spans = Some(vec![StyledSpan {
+                _synthetic_spans = Some(vec![StyledSpan {
                     text: text.to_string(),
                     style,
                 }]);
-                synthetic_spans.as_ref()
+                _synthetic_spans.as_ref()
             }
         } else {
             None

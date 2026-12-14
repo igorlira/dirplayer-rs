@@ -2068,31 +2068,31 @@ pub fn render_score_to_bitmap_with_offset(
                     None
                 };
 
-                let mut src_rect = IntRect::from(0, 0, 0, 0);
+                let mut _src_rect = IntRect::from(0, 0, 0, 0);
 
                 let mut option = 0;
 
                 if sprite.has_size_tweened || sprite.has_size_changed {
-                    src_rect = IntRect::from(0, 0, src_bitmap.width as i32, src_bitmap.height as i32);
+                    _src_rect = IntRect::from(0, 0, src_bitmap.width as i32, src_bitmap.height as i32);
                 } else if sprite.width > player.movie.rect.width() && sprite.height >  player.movie.rect.height() {
                     // sprite dimensions > movie dimensions
-                    src_rect = IntRect::from(0, 0, bitmap_member.info.width as i32, bitmap_member.info.height as i32);
+                    _src_rect = IntRect::from(0, 0, bitmap_member.info.width as i32, bitmap_member.info.height as i32);
                     option = 1;
                 } else if bitmap_member.info.width == 0 && bitmap_member.info.height == 0 {
                     // bitmap dimensions are 0
-                    src_rect = IntRect::from(0, 0, sprite.width as i32, sprite.height as i32);
+                    _src_rect = IntRect::from(0, 0, sprite.width as i32, sprite.height as i32);
                     option = 2;
                 } else if i32::from(bitmap_member.info.width) < sprite.width && i32::from(bitmap_member.info.height) < sprite.height || 
                     i32::from(bitmap_member.info.width) > sprite.width && i32::from(bitmap_member.info.height) > sprite.height {
                     // bitmap dimensions are < than sprite dimensions OR bitmap dimensions are > than sprite dimensions
-                    src_rect = IntRect::from(0, 0, bitmap_member.info.width as i32, bitmap_member.info.height as i32);
+                    _src_rect = IntRect::from(0, 0, bitmap_member.info.width as i32, bitmap_member.info.height as i32);
                     option = 3;
                 } else if sprite.width > i32::from(bitmap_member.info.width) || sprite.height > i32::from(bitmap_member.info.height) {
                     // sprite dimensions > bitmap dimensions
-                    src_rect = IntRect::from(0, 0, bitmap_member.info.width as i32, bitmap_member.info.height as i32);
+                    _src_rect = IntRect::from(0, 0, bitmap_member.info.width as i32, bitmap_member.info.height as i32);
                     option = 4;
                 } else {
-                    src_rect = IntRect::from(0, 0, sprite.width as i32, sprite.height as i32);
+                    _src_rect = IntRect::from(0, 0, sprite.width as i32, sprite.height as i32);
                     option = 5;
                 }
 
@@ -2155,14 +2155,14 @@ pub fn render_score_to_bitmap_with_offset(
                     bitmap_member.info.width,
                     bitmap_member.info.height,
                     option,
-                    src_rect
+                    _src_rect
                 );
 
                 bitmap.copy_pixels_with_params(
                     &palettes,
                     &src_bitmap,
                     dst_rect,
-                    src_rect,
+                    _src_rect,
                     &params,
                 );
             }
@@ -3155,7 +3155,7 @@ pub fn render_score_to_bitmap_with_offset(
 
                     let src_bitmap = player.bitmap_manager.get_bitmap(bitmap_ref);
                     if let Some(src_bitmap) = src_bitmap {
-                        let src_rect = IntRect::from(0, 0, src_bitmap.width as i32, src_bitmap.height as i32);
+                        let _src_rect = IntRect::from(0, 0, src_bitmap.width as i32, src_bitmap.height as i32);
                         // Apply flipH/flipV by inverting the dst_rect (left↔right,
                         // top↔bottom) so copy_pixels mirrors the content — the same
                         // way the bitmap path does it. get_concrete_sprite_rect
@@ -3192,7 +3192,7 @@ pub fn render_score_to_bitmap_with_offset(
                             &palettes,
                             src_bitmap,
                             dst_rect,
-                            src_rect,
+                            _src_rect,
                             &params,
                         );
                     }

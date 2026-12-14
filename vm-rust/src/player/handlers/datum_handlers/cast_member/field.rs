@@ -592,14 +592,6 @@ impl FieldMemberHandlers {
             // immediately after `hilite member(nar).line[o].char[1..x]`
             // to get the char offsets of the hilited range, then uses
             // `charPosToLoc` to translate to screen y for scrolling.
-            "selection" => {
-                let lo = field.sel_start.min(field.sel_end);
-                let hi = field.sel_start.max(field.sel_end);
-                let mut items = std::collections::VecDeque::new();
-                items.push_back(player.alloc_datum(Datum::Int(lo)));
-                items.push_back(player.alloc_datum(Datum::Int(hi)));
-                Ok(Datum::List(DatumType::List, items, false))
-            }
             // Text rendering config
             "kerning" => Ok(datum_bool(field.kerning)),
             "kerningThreshold" => Ok(Datum::Int(field.kerning_threshold as i32)),

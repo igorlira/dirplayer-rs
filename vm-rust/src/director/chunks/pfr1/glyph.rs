@@ -1571,51 +1571,51 @@ impl<'a> Pfr1HeaderParser<'a> {
 
     /// Process curve commands 7-15
     fn process_curve(&mut self, cmd: i32) {
-        let mut v5: u32 = 0;
-        let mut path: u32 = 0; // 49, 54, or 70
+        let mut _v5: u32 = 0;
+        let mut _path: u32 = 0; // 49, 54, or 70
 
         match cmd {
-            7 => { v5 = 2210; path = 49; }
-            8 => { v5 = 680; path = 54; }
+            7 => { _v5 = 2210; _path = 49; }
+            8 => { _v5 = 680; _path = 54; }
             9 => {
                 let nib = self.read_nibble();
                 if nib < 0 { return; }
-                v5 = CURVE_TABLE_9[nib as usize & 0x0F];
-                path = 49;
+                _v5 = CURVE_TABLE_9[nib as usize & 0x0F];
+                _path = 49;
             }
             10 => {
                 let nib = self.read_nibble();
                 if nib < 0 { return; }
-                v5 = CURVE_TABLE_10[nib as usize & 0x0F];
-                path = 54;
+                _v5 = CURVE_TABLE_10[nib as usize & 0x0F];
+                _path = 54;
             }
             11 => {
                 let b = self.read_byte_aligned() as u32;
-                v5 = (b & 3) + 4 * ((b & 0x3C) + 4 * (b & 0xC0));
-                path = 49;
+                _v5 = (b & 3) + 4 * ((b & 0x3C) + 4 * (b & 0xC0));
+                _path = 49;
             }
             12 => {
                 let b = self.read_byte_aligned() as u32;
-                v5 = b * 4;
-                path = 54;
+                _v5 = b * 4;
+                _path = 54;
             }
             13 => {
                 let nib = self.read_nibble();
                 if nib < 0 { return; }
-                v5 = CURVE_TABLE_13[nib as usize & 0x0F];
-                path = 70;
+                _v5 = CURVE_TABLE_13[nib as usize & 0x0F];
+                _path = 70;
             }
             14 => {
                 let b = self.read_byte_aligned() as u32;
-                v5 = calculate_encoding_14(b);
-                path = 70;
+                _v5 = calculate_encoding_14(b);
+                _path = 70;
             }
             15 => {
                 let hi_nibble = self.read_nibble();
                 if hi_nibble < 0 { return; }
                 let low_byte = self.read_byte_aligned() as u32;
-                v5 = low_byte + ((hi_nibble as u32) << 8);
-                path = 70;
+                _v5 = low_byte + ((hi_nibble as u32) << 8);
+                _path = 70;
             }
             _ => { return; }
         }
@@ -1630,33 +1630,33 @@ impl<'a> Pfr1HeaderParser<'a> {
         let start_x = self.cur_x;
         let start_y = self.cur_y;
 
-        if path == 49 {
-            self.read_encoded_coord_pair_into((v5 & 0xF) as i32, &mut v44, &mut v45);
+        if _path == 49 {
+            self.read_encoded_coord_pair_into((_v5 & 0xF) as i32, &mut v44, &mut v45);
 
             let mut c2x = self.orus_lookup(0, 0);
             let mut c2y = v45;
 
-            self.read_encoded_coord_pair_into(((v5 >> 4) & 0xF) as i32, &mut c2x, &mut c2y);
+            self.read_encoded_coord_pair_into(((_v5 >> 4) & 0xF) as i32, &mut c2x, &mut c2y);
 
             let mut ex = c2x;
             let mut ey = self.orus_lookup(1, 0);
 
-            self.read_encoded_coord_pair_into(((v5 >> 8) & 0xF) as i32, &mut ex, &mut ey);
+            self.read_encoded_coord_pair_into(((_v5 >> 8) & 0xF) as i32, &mut ex, &mut ey);
 
             v46 = c2x; v47 = c2y;
             v48_0 = ex; v48_1 = ey;
-        } else if path == 54 {
-            self.read_encoded_coord_pair_into((v5 & 0xF) as i32, &mut v44, &mut v45);
+        } else if _path == 54 {
+            self.read_encoded_coord_pair_into((_v5 & 0xF) as i32, &mut v44, &mut v45);
 
             let mut c2x = v44;
             let mut c2y = self.orus_lookup(1, 0);
 
-            self.read_encoded_coord_pair_into(((v5 >> 4) & 0xF) as i32, &mut c2x, &mut c2y);
+            self.read_encoded_coord_pair_into(((_v5 >> 4) & 0xF) as i32, &mut c2x, &mut c2y);
 
             let mut ex = self.orus_lookup(0, 0);
             let mut ey = c2y;
 
-            self.read_encoded_coord_pair_into(((v5 >> 8) & 0xF) as i32, &mut ex, &mut ey);
+            self.read_encoded_coord_pair_into(((_v5 >> 8) & 0xF) as i32, &mut ex, &mut ey);
 
             v46 = c2x; v47 = c2y;
             v48_0 = ex; v48_1 = ey;
@@ -1664,15 +1664,15 @@ impl<'a> Pfr1HeaderParser<'a> {
             v44 = v44.wrapping_add(self.cur_x.wrapping_sub(self.prev_x));
             v45 = v45.wrapping_add(self.cur_y.wrapping_sub(self.prev_y));
 
-            self.read_encoded_coord_pair_into((v5 & 0xF) as i32, &mut v44, &mut v45);
+            self.read_encoded_coord_pair_into((_v5 & 0xF) as i32, &mut v44, &mut v45);
 
             let mut c2x = v44;
             let mut c2y = v45;
-            self.read_encoded_coord_pair_into(((v5 >> 4) & 0xF) as i32, &mut c2x, &mut c2y);
+            self.read_encoded_coord_pair_into(((_v5 >> 4) & 0xF) as i32, &mut c2x, &mut c2y);
 
             let mut ex = c2x;
             let mut ey = c2y;
-            self.read_encoded_coord_pair_into(((v5 >> 8) & 0xF) as i32, &mut ex, &mut ey);
+            self.read_encoded_coord_pair_into(((_v5 >> 8) & 0xF) as i32, &mut ex, &mut ey);
 
             v46 = c2x; v47 = c2y;
             v48_0 = ex; v48_1 = ey;
@@ -3306,12 +3306,12 @@ pub fn parse_glyph(
 
     // Try PFR1HeaderParser first (primary, +300 score bonus)
     let mut best_glyph: Option<OutlineGlyph> = None;
-    let mut best_score: i32 = -1;
+    let mut _best_score: i32 = -1;
     let mut best_is_header = false;
-    let mut header_score: i32 = 0;
-    let mut direct_score: i32 = 0;
-    let mut header_contours = 0usize;
-    let mut direct_contours = 0usize;
+    let mut _header_score: i32 = 0;
+    let mut _direct_score: i32 = 0;
+    let mut _header_contours = 0usize;
+    let mut _direct_contours = 0usize;
 
     {
         let known_offsets = if known_gps_offsets.is_empty() { None } else { Some(known_gps_offsets) };
@@ -3335,11 +3335,11 @@ pub fn parse_glyph(
         );
         parser.diag_char_code = char_code;
         let glyph = parser.parse();
-        header_contours = glyph.contours.len();
-        header_score = score_glyph(&glyph, true);
+        _header_contours = glyph.contours.len();
+        _header_score = score_glyph(&glyph, true);
 
-        if header_score > best_score && !glyph.contours.is_empty() {
-            best_score = header_score;
+        if _header_score > _best_score && !glyph.contours.is_empty() {
+            _best_score = _header_score;
             best_is_header = true;
             best_glyph = Some(glyph);
         }
@@ -3349,11 +3349,11 @@ pub fn parse_glyph(
     {
         let parser = Pfr1DirectParser::new(glyph_data);
         let glyph = parser.parse();
-        direct_contours = glyph.contours.len();
-        direct_score = score_glyph(&glyph, false);
+        _direct_contours = glyph.contours.len();
+        _direct_score = score_glyph(&glyph, false);
 
-        if direct_score > best_score && !glyph.contours.is_empty() {
-            best_score = direct_score;
+        if _direct_score > _best_score && !glyph.contours.is_empty() {
+            _best_score = _direct_score;
             best_is_header = false;
             best_glyph = Some(glyph);
         }
@@ -3365,7 +3365,7 @@ pub fn parse_glyph(
             "  [compound] char {} ('{}') winner={} hdr_contours={} dir_contours={} hdr_score={} dir_score={}",
             char_code, ch,
             if best_is_header { "header" } else { "direct" },
-            header_contours, direct_contours, header_score, direct_score
+            _header_contours, _direct_contours, _header_score, _direct_score
         ));
     }
 
@@ -3374,7 +3374,7 @@ pub fn parse_glyph(
     if best_glyph.is_none() {
         if size > 1 {
             log(&format!("    FAIL char {} ('{}') - no contours from either parser (hdr={}, dir={}, data[0]=0x{:02X}, size={})",
-                char_code, ch, header_contours, direct_contours, glyph_data[0], size));
+                char_code, ch, _header_contours, _direct_contours, glyph_data[0], size));
         }
         // Still create an empty glyph so the character exists in the font map
         let mut glyph = OutlineGlyph::new();

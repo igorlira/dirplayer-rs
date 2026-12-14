@@ -283,15 +283,6 @@ impl TypeUtils {
                     }
                 }
             }
-            Datum::List(_, items, _) => {
-                let index = prop_key.int_value()?;
-                let idx = (index - 1) as usize;
-                if idx < items.len() {
-                    items[idx].clone()
-                } else {
-                    player.alloc_datum(Datum::Void)
-                }
-            }
             // Subscripting a VOID value yields VOID in Director — it never
             // raises. g349's `on particle` does `g.particles[g.cparticle]`;
             // before `g.particles` is populated (or after teardown) it is VOID,

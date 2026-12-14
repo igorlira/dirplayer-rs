@@ -670,7 +670,6 @@ pub fn datum_less_than(left: &Datum, right: &Datum, allocator: &DatumAllocator) 
         (Datum::String(left), Datum::String(right)) => Ok(str_lt_ci(left, right)),
 
         // String comparisons
-        (Datum::String(..), Datum::String(..)) => Ok(false),
 
         // PropList comparisons - Director compares property lists by their first value.
         // This is essential for sorted lists used as priority queues (e.g. A* pathfinding).
