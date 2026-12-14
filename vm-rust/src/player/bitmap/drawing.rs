@@ -1648,6 +1648,7 @@ impl Bitmap {
     }
 
     /// Scanline fill a polygon defined by a list of points.
+    #[allow(dead_code)]
     fn scanline_fill_polygon(
         &mut self,
         points: &[(f32, f32)],
@@ -4347,10 +4348,13 @@ mod shrink_sampling_tests {
     }
 }
 
+#[cfg(test)]
 mod ink_colour_tests {
     use super::blend_pixel;
 
+    #[allow(dead_code)]
     const WHITE: (u8, u8, u8) = (255, 255, 255);
+    #[allow(dead_code)]
     const BLACK: (u8, u8, u8) = (0, 0, 0);
 
     #[test]

@@ -113,7 +113,7 @@ impl Script {
             .map(|x| x.1)
     }
 
-    pub fn get_handler(&self, name: Symbol) -> Option<ScriptHandlerRefDef> {
+    pub fn get_handler(&self, name: Symbol) -> Option<ScriptHandlerRefDef<'_>> {
         return self
             .get_own_handler(name)
             .map(|x| (self.member_ref.clone(), x));

@@ -2781,6 +2781,7 @@ impl BuiltInHandlerManager {
     fn tell_stream_status(args: &Vec<DatumRef>) -> Result<DatumRef, ScriptError> {
         if args.len() < 1 {
             return Err(ScriptError::new(
+                #[allow(dead_code)]
                 "tellStreamStatus requires 1 argument".to_string(),
             ));
         }
@@ -3071,6 +3072,7 @@ impl BuiltInHandlerManager {
                 .unwrap_or_default()
         });
         let item_delimiter = reserve_player_ref(|player| player.movie.item_delimiter);
+        #[allow(dead_code)]
         let chunk_expr = StringChunkExpr { chunk_type, start: first, end: last, item_delimiter };
         let new_text = StringChunkUtils::string_by_putting_into_chunk(&current, &chunk_expr, &replacement)?;
         CastMemberRefHandlers::set_prop(&member_ref, Symbol::from_str("text"), Datum::String(new_text))?;
@@ -3112,6 +3114,7 @@ fn count_wraps_before_index(
         let line_len = line_chars.len();
         if consumed_chars + line_len + 1 < target_char_idx {
             // Need full wrap count of this line, target is past it.
+            #[allow(dead_code)]
             extra_wraps += wraps_in_line(&ctx, source_line, wrap_w);
             consumed_chars += line_len + 1; // +1 for the \n
             continue;
@@ -3127,6 +3130,7 @@ fn count_wraps_before_index(
 
 /// Total visual-line breaks (excluding the implicit final line) when
 /// `line` is word-wrapped at `wrap_w` pixels. Uses Canvas2D for width.
+#[allow(dead_code)]
 fn wraps_in_line(
     ctx: &web_sys::CanvasRenderingContext2d,
     line: &str,

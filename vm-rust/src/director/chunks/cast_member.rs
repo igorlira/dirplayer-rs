@@ -23,6 +23,7 @@ pub struct CastMemberDef {
 
 impl CastMemberChunk {
     // Helper to read u16 safely
+    #[allow(dead_code)]
     fn read_u16_safe(reader: &mut BinaryReader) -> Option<u16> {
         reader.read_u16().ok()
     }

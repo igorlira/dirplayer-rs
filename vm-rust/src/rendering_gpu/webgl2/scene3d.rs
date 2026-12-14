@@ -44,6 +44,7 @@ struct MemberGpuData {
     /// Cube map textures (keyed by base name)
     cube_maps: HashMap<Symbol, WebGlTexture>,
     /// Cached inverse bind matrices per skeleton name
+    #[allow(dead_code)]
     inverse_bind_cache: HashMap<Symbol, Vec<[f32; 16]>>,
     /// Snapshot of scene content counts when GPU data was built
     scene_version: (usize, usize, usize, usize), // (nodes, clod_meshes, texture_images, shaders)
@@ -141,6 +142,7 @@ struct TextureLayerBinding<'a> {
     tex: &'a WebGlTexture,
     blend: i32,       // 1=multiply, 2=add, 3=replace, 4=decal
     intensity: f32,
+    #[allow(dead_code)]
     wrap: (u8, u8),   // (repeat_s, repeat_t): 0=clamp, 1=repeat
 }
 
@@ -180,6 +182,7 @@ struct PostProcessShader {
     u_threshold: Option<WebGlUniformLocation>,
     u_intensity: Option<WebGlUniformLocation>,
     u_mode: Option<WebGlUniformLocation>,
+    #[allow(dead_code)]
     u_color_matrix: Option<WebGlUniformLocation>,
 }
 
@@ -5789,6 +5792,7 @@ fn orthographic(left: f32, right: f32, bottom: f32, top: f32, near: f32, far: f3
 }
 
 /// Multiply two 4x4 row-major matrices: result = a * b
+#[allow(dead_code)]
 fn mat4_multiply_row_major(a: &[f32; 16], b: &[f32; 16]) -> [f32; 16] {
     let mut r = [0.0f32; 16];
     for row in 0..4 {
@@ -5805,6 +5809,7 @@ fn mat4_multiply_row_major(a: &[f32; 16], b: &[f32; 16]) -> [f32; 16] {
 
 
 /// Convert row-major matrix to column-major for OpenGL uniforms
+#[allow(dead_code)]
 fn row_major_to_column_major(m: &[f32; 16]) -> [f32; 16] {
     [
         m[0], m[4], m[8],  m[12],

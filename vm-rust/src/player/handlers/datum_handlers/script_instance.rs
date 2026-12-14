@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use crate::{
     director::lingo::datum::{Datum, DatumType, datum_bool},
     player::{
-        DatumRef, DirPlayer, ScriptError, ScriptErrorCode, allocator::ScriptInstanceAllocatorTrait, cast_lib::CastMemberRef, handlers::types::TypeUtils, player_call_script_handler, player_handle_scope_return, reserve_player_mut, reserve_player_ref, script::{Script, ScriptHandlerRef, script_get_prop, script_set_prop}, script_ref::ScriptInstanceRef, symbols::{builtin::BuiltInSymbol, symbol::Symbol}, virtual_scripts::VirtualScriptRegistry
+        DatumRef, DirPlayer, ScriptError, ScriptErrorCode, allocator::ScriptInstanceAllocatorTrait, handlers::types::TypeUtils, player_call_script_handler, player_handle_scope_return, reserve_player_mut, reserve_player_ref, script::{Script, ScriptHandlerRef, script_get_prop, script_set_prop}, script_ref::ScriptInstanceRef, symbols::{builtin::BuiltInSymbol, symbol::Symbol}, virtual_scripts::VirtualScriptRegistry
     },
 };
 use crate::player::script::script_get_prop_opt;
@@ -641,6 +641,7 @@ impl ScriptInstanceDatumHandlers {
 
     /// Director's forget() method removes the script instance from the actorList.
     /// This is commonly used with script-based timeouts (like _TIMER_) that are stored in actorList.
+    #[allow(dead_code)]
     fn forget(datum: &DatumRef, _args: &Vec<DatumRef>) -> Result<DatumRef, ScriptError> {
         reserve_player_mut(|player| {
             // Get the actorList

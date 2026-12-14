@@ -1155,6 +1155,7 @@ impl WebGL2Renderer {
     }
 
     /// Draw debug text overlay showing datum and script counts
+    #[allow(dead_code)]
     fn draw_debug_text_overlay(&mut self, player: &mut DirPlayer) {
         // Get system font
         let font = match player.font_manager.get_system_font() {
@@ -1640,6 +1641,7 @@ impl WebGL2Renderer {
             /// 32-bit init bitmap with ink 36 + bg palette-index-0 relies
             /// on it to strip black corners.
             Bitmap { image_ref: u32, is_flash: bool },
+            #[allow(dead_code)]
             SolidColor { r: u8, g: u8, b: u8 },
             RenderedText {
                 cache_key: RenderedTextCacheKey,
@@ -6707,6 +6709,7 @@ impl WebGL2Renderer {
                 #[derive(Clone)]
                 struct PfrLineRun {
                     text: String,
+                    #[allow(dead_code)]
                     width: i32,
                     style: PfrRunStyle,
                 }

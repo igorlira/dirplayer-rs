@@ -1920,6 +1920,7 @@ impl FontMemberHandlers {
     }
 
     /// Word wrap helper for native text rendering
+    #[allow(dead_code)]
     fn word_wrap_native_with_size(text: &str, max_width: f64, font_size: i32) -> Vec<String> {
         let mut lines = Vec::new();
         let words: Vec<&str> = text.split_whitespace().collect();

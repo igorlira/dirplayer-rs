@@ -828,7 +828,7 @@ impl CastManager {
         }
     }
 
-    pub fn get_movie_scripts(&self) -> Ref<Option<Vec<Rc<Script>>>> {
+    pub fn get_movie_scripts(&self) -> Ref<'_, Option<Vec<Rc<Script>>>> {
         if self.movie_script_cache.borrow().is_none() {
             let mut result = Vec::new();
             for cast in &self.casts {

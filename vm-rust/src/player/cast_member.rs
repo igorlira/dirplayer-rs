@@ -673,6 +673,7 @@ impl TextMember {
     /// The mesh front-face normal is (0,0,-1) and edge normals are inverted
     /// (top edge = (0,-1,0), etc.) because of face winding conventions.
     /// L (surface-to-light) must have matching signs for dot(N,L)>0.
+    #[allow(dead_code)]
     pub(crate) fn directional_preset_to_transform(preset: u32) -> [f32; 16] {
         // L direction: x component from left/right, y from top/bottom, z always -1 for front face
         let (lx, ly): (f32, f32) = match preset {
@@ -3421,6 +3422,7 @@ impl CastMember {
     fn find_sound_chunk_in_def(def: &CastMemberDef) -> Option<SoundChunk> {
         // First check for direct sound/media chunks
         for child_opt in &def.children {
+            #[allow(dead_code)]
             if let Some(child) = child_opt {
                 match child {
                     Chunk::Sound(s) => return Some(s.clone()),

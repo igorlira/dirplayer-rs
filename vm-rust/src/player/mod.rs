@@ -3982,6 +3982,7 @@ impl DirPlayer {
     }
 
     /// Just advance frame counters - actual sprite management happens in update_filmloop_frames
+    #[allow(dead_code)]
     fn advance_filmloop_frames(&mut self) {
         let active_filmloop_refs = self.active_stage_filmloop_member_refs();
 
@@ -4324,6 +4325,7 @@ pub fn nested_player_id(member_ref: &CastMemberRef) -> Option<usize> {
 
 #[inline(always)]
 unsafe fn active_player_ptr() -> *mut DirPlayer {
+        unsafe {
     if ACTIVE_PLAYER_ID == 0 {
         PLAYER_OPT.as_mut().unwrap_unchecked() as *mut DirPlayer
     } else {
@@ -4332,6 +4334,7 @@ unsafe fn active_player_ptr() -> *mut DirPlayer {
             .as_mut()
             .unwrap_unchecked() as *mut DirPlayer
     }
+        }
 }
 
 pub fn reserve_player_ref<T, F>(callback: F) -> T
@@ -4390,14 +4393,14 @@ where
 /// Caller must ensure no mutable references exist.
 #[inline(always)]
 pub unsafe fn player_ref() -> &'static DirPlayer {
-    &*active_player_ptr()
+    unsafe { &*active_player_ptr() }
 }
 
 /// Direct mutable reference access without closure overhead.
 /// Caller must ensure no other references exist.
 #[inline(always)]
 pub unsafe fn player_mut() -> &'static mut DirPlayer {
-    &mut *active_player_ptr()
+    unsafe { &mut *active_player_ptr() }
 }
 
 /// Future wrapper that sets `ACTIVE_PLAYER_ID` to a captured id for the duration
@@ -4800,7 +4803,7 @@ pub async fn player_call_script_handler_raw_args(
     let mut ir_state = entry.ir;
     let mut parents: Vec<HandlerFrame> = Vec::new();
 
-    'driver: loop {
+    loop {
     let mut should_return = false;
     // Cooperative-yield budget for synchronous busy-wait loops. A Lingo
     // `repeat while keyPressed(" ")` (waiting for key release) or

@@ -775,6 +775,7 @@ impl StackExpressionTracker {
         }
     }
 
+    #[allow(dead_code)]
     fn get_builtin_name(&self, id: u16) -> String {
         match id {
             0x00 => "floatPrecision".to_string(),

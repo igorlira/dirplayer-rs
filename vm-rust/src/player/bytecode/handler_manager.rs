@@ -1,4 +1,3 @@
-use ::async_recursion;
 
 use crate::{
     director::{
@@ -69,6 +68,7 @@ impl ExecutionHistory {
     }
 
     #[inline(always)]
+    #[allow(dead_code)]
     fn push(&mut self, entry: ExecutionHistoryEntry) {
         self.entries[self.write_index] = entry;
         self.write_index = (self.write_index + 1) % EXECUTION_HISTORY_SIZE;
@@ -93,6 +93,7 @@ impl ExecutionHistory {
 
 /// Records a bytecode execution to the history (lightweight - no string allocation)
 #[inline(always)]
+#[allow(dead_code)]
 fn record_execution(
     opcode_u16: u16,
     bytecode_pos: u32,

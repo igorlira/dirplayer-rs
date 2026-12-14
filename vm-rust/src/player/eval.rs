@@ -558,6 +558,7 @@ pub fn eval_lingo_pair_static(pair: Pair<Rule>) -> Result<DatumRef, ScriptError>
     }
 }
 
+#[allow(dead_code)]
 fn parse_number_value(pair: Pair<Rule>) -> Result<f64, ScriptError> {
     match pair.as_rule() {
         Rule::number_int => {

@@ -1,4 +1,4 @@
-#![allow(static_mut_ref)]
+#![allow(static_mut_refs)]
 pub mod cursor;
 pub mod io;
 pub mod js_api;
@@ -2235,7 +2235,7 @@ fn trigger_browser_download(filename: &str, data: &[u8], mime_type: &str) {
     let array = Array::new();
     array.push(&uint8_array.buffer());
 
-    let mut options = web_sys::BlobPropertyBag::new();
+    let options = web_sys::BlobPropertyBag::new();
     options.set_type(mime_type);
 
     let blob = match web_sys::Blob::new_with_buffer_source_sequence_and_options(&array, &options) {

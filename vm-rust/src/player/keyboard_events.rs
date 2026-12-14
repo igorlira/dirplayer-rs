@@ -382,6 +382,7 @@ pub(crate) fn set_caret_at_screen(
                 alignment: crate::player::symbols::builtin::BuiltInSymbol,
                 fixed_line_space: u16,
                 top_spacing: i16,
+                #[allow(dead_code)]
                 word_wrap: bool,
             },
             Text {

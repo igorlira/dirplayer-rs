@@ -67,6 +67,7 @@ struct DecompState<'a> {
     bc_to_line: Vec<(usize, usize)>,
     /// Pre-computed: at which instruction indices does a block end?
     /// (For if/else/while/for recognition.) Filled lazily.
+    #[allow(dead_code)]
     block_ends: std::collections::HashMap<usize, BlockKind>,
     /// Stack of enclosing loop scopes. Used by Goto handling to translate
     /// bare jumps into `break;` / `continue;` when their target matches
@@ -129,6 +130,7 @@ struct StackEntry {
 
 #[derive(Debug, Clone, Copy)]
 enum BlockKind {
+    #[allow(dead_code)]
     IfThen,
     Else,
     Loop,
