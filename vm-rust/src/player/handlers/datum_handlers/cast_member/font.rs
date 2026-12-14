@@ -359,6 +359,7 @@ pub struct OutlineCharStyle {
 
 pub struct FontMemberHandlers {}
 
+#[allow(dead_code)]
 impl FontMemberHandlers {
     pub fn call(
         player: &mut DirPlayer,

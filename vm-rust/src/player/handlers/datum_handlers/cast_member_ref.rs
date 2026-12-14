@@ -73,6 +73,7 @@ where
     })
 }
 
+#[allow(dead_code)]
 fn get_text_member_line_height(text_data: &TextMember) -> u16 {
     return text_data.font_size + 3; // TODO: Implement text line height
 }

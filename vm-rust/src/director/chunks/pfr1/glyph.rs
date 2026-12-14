@@ -182,6 +182,7 @@ pub struct Pfr1HeaderParser<'a> {
 
 const MAX_RECURSION_DEPTH: u32 = 10;
 
+#[allow(dead_code)]
 impl<'a> Pfr1HeaderParser<'a> {
     pub fn new(
         data: &'a [u8],

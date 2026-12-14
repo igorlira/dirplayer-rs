@@ -16,6 +16,7 @@ pub struct CastMemberChunk {
     pub member_info: Option<CastMemberInfoChunk>,
 }
 
+#[allow(dead_code)]
 pub struct CastMemberDef {
     pub chunk: CastMemberChunk,
     pub children: Vec<Option<Chunk>>,

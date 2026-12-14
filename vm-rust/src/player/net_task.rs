@@ -51,7 +51,7 @@ impl NetTask {
     pub fn new<'b>(id: u32, url: &str, resolved_url: &Url) -> NetTask {
         return NetTask {
             id,
-            url: url.clone().to_owned(),
+            url: url.to_owned(),
             resolved_url: resolved_url.clone().to_owned(),
             method: HttpMethod::Get,
             post_data: None,

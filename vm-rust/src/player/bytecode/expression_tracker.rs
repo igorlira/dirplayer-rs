@@ -11,6 +11,7 @@ pub struct StackExpressionTracker {
     last_arg_count: usize, // Track argument count from PushArgList
 }
 
+#[allow(dead_code)]
 impl StackExpressionTracker {
     pub fn new() -> Self {
         Self {

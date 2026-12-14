@@ -1174,6 +1174,7 @@ pub struct SoundChannel {
     pub next_cue_index: usize,
 }
 
+#[allow(dead_code, deprecated)]
 impl SoundChannel {
     fn audio_context(&self) -> &AudioContext {
         self.audio_context.as_ref().expect("AudioContext not available (non-wasm target?)")

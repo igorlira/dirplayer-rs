@@ -2,7 +2,6 @@ use std::collections::VecDeque;
 
 use binary_reader::BinaryReader;
 use binary_rw::{BinaryWriter, MemoryStream};
-use log::warn;
 
 use crate::director::lingo::datum::{Datum, DatumType};
 use crate::director::media::reader::MediaReader;

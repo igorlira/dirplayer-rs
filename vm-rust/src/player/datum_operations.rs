@@ -655,8 +655,6 @@ pub fn subtract_datums(
         (Datum::DateRef(date_id), Datum::Int(days)) => {
             Ok(Datum::DateRef(shift_date_by_days(*date_id, -(*days as i64), player)?))
         }
-        (Datum::Void, Datum::Int(r)) => Ok(Datum::Float(0.0 - (*r as f64))),
-        (Datum::Void, Datum::Float(r)) => Ok(Datum::Float(0.0 - r)),
         (Datum::Void, some) => Ok(some.clone()),
         (some, Datum::Void) => Ok(some.clone()),
         _ => Err(ScriptError::new(format!(

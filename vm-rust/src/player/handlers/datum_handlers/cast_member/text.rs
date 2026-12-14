@@ -3568,6 +3568,7 @@ impl TextMemberHandlers {
         // current frame; `}` pops back. RTF formatting flows down the
         // group hierarchy and resets at group boundaries.
         #[derive(Clone)]
+        #[allow(dead_code)]
         struct Frame {
             font_idx: Option<usize>,
             font_size_halfpts: Option<u32>,

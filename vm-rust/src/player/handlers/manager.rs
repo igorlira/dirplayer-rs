@@ -11,7 +11,6 @@ use super::{
         prop_list::PropListDatumHandlers,
         rect::RectDatumHandlers,
         script_instance::{ScriptInstanceDatumHandlers, ScriptInstanceUtils},
-        sound_channel::SoundChannelDatumHandlers,
     },
     movie::MovieHandlers,
     net::NetHandlers,
@@ -89,6 +88,7 @@ extern "C" {
 
 pub struct BuiltInHandlerManager {}
 
+#[allow(dead_code)]
 impl BuiltInHandlerManager {
     /// Resolve a sprite/integer datum to its sprite number for Flash bridge
     /// calls. Per-sprite Ruffle instances mean sprite_num is the lookup
@@ -3066,6 +3066,7 @@ impl BuiltInHandlerManager {
 /// so the returned y matches the wrapped visual layout. Width is
 /// measured via Canvas2D `measureText` so it agrees with the
 /// rasterizer.
+#[allow(dead_code)]
 fn count_wraps_before_index(
     text: &str,
     font_name: &str,

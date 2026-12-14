@@ -129,6 +129,7 @@ struct StackEntry {
 }
 
 #[derive(Debug, Clone, Copy)]
+#[allow(dead_code)]
 enum BlockKind {
     #[allow(dead_code)]
     IfThen,
