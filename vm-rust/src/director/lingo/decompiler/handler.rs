@@ -87,6 +87,7 @@ struct DecompilerState<'a> {
 
 }
 
+#[allow(dead_code)]
 impl<'a> DecompilerState<'a> {
     fn new(handler: &'a HandlerDef, chunk: &'a ScriptChunk, lctx: &'a ScriptContext, version: u16, multiplier: u32) -> Self {
         let root_block = Rc::new(RefCell::new(BlockNode::new()));

@@ -610,7 +610,7 @@ impl Movie {
             },
             BuiltInSymbol::TimeoutPlay
             | BuiltInSymbol::SoundEnabled | BuiltInSymbol::SoundLevel
-            | BuiltInSymbol::BeepOn | BuiltInSymbol::CenterStage | BuiltInSymbol::ExitLock | BuiltInSymbol::FixStageSize
+            | BuiltInSymbol::BeepOn | BuiltInSymbol::CenterStage | BuiltInSymbol::FixStageSize
             // soundMixMedia (Director 11.5 Scripting Dictionary: Sound property,
             // read/write) toggles whether Flash cast members mix their audio into the
             // Score sound channels — a Windows-only playback nuance. dirplayer uses

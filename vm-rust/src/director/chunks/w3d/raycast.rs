@@ -574,6 +574,7 @@ struct Aabb {
     max: [f32; 3],
 }
 
+#[allow(dead_code)]
 impl Aabb {
     #[allow(dead_code)]
     fn new() -> Self {

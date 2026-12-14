@@ -3384,6 +3384,7 @@ fn decode_rte2_bitmap(data: &[u8], fg: (u8, u8, u8)) -> Option<(u16, u16, Vec<u8
     Some((w as u16, h as u16, rgba))
 }
 
+#[allow(dead_code)]
 impl CastMember {
     fn chunk_type_name(c: &Chunk) -> &'static str {
         match c {
