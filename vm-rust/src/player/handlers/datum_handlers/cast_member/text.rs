@@ -4,7 +4,7 @@ use log::{debug, warn};
 use crate::{
     director::{enums::TextInfo, lingo::{datum::{
         Datum, DatumType, StringChunkExpr, StringChunkSource, StringChunkType, datum_bool
-    }, decompiler::TokenType::}},
+    }}},
     player::{
         DatumRef, DirPlayer, ScriptError, bitmap::{
             bitmap::{Bitmap, PaletteRef, get_system_default_palette},

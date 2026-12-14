@@ -4,7 +4,7 @@ pub mod reader;
 pub mod types;
 
 use std::collections::VecDeque;
-use async_std::{channel::Sender, task::};
+use async_std::channel::Sender;
 use binary_reader::BinaryReader;
 use fxhash::FxHashMap;
 use itertools::Itertools;
