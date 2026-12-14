@@ -154,12 +154,10 @@ pub trait TestHarness {
     fn asset_path(&self, relative: &str) -> String;
 
     /// Load a movie from a path (native) or URL (browser).
-    #[allow(async_fn_in_public_trait)]
     async fn load_movie(&mut self, locator: &str);
 
     /// Step one frame with platform-appropriate yielding/sleeping.
     /// Returns false if the movie stopped playing.
-    #[allow(async_fn_in_public_trait)]
     async fn step_frame(&mut self) -> bool;
 
     /// Capture a snapshot of the current stage.
@@ -167,13 +165,11 @@ pub trait TestHarness {
 
     // --- Shared defaults ---
 
-    #[allow(async_fn_in_public_trait)]
     async fn init_movie(&mut self) {
         log_test_action("Init movie");
         run_movie_init_sequence().await;
     }
 
-    #[allow(async_fn_in_public_trait)]
     async fn step_frames(&mut self, n: usize) {
         log_test_action(&format!("Step {} frames", n));
         for _ in 0..n {
@@ -183,12 +179,10 @@ pub trait TestHarness {
         }
     }
 
-    #[allow(async_fn_in_public_trait)]
     async fn eval(&self, command: &str) -> Result<DatumRef, ScriptError> {
         eval_lingo_command(command.to_string()).await
     }
 
-    #[allow(async_fn_in_public_trait)]
     async fn eval_datum(&self, command: &str) -> Result<StaticDatum, ScriptError> {
         let result = self.eval(command).await?;
         Ok(StaticDatum::from(&result))
@@ -242,7 +236,6 @@ pub trait TestHarness {
         })
     }
 
-    #[allow(async_fn_in_public_trait)]
     async fn sprite_visibility(&self, sprite_num: usize) -> f64 {
         let (stage_w, stage_h) = reserve_player_ref(|player| {
             (player.movie.rect.width(), player.movie.rect.height())
@@ -278,7 +271,6 @@ pub trait TestHarness {
 
     // --- Input simulation ---
 
-    #[allow(async_fn_in_public_trait)]
     async fn click(&mut self, x: i32, y: i32) {
         log_test_action(&format!("Click ({}, {})", x, y));
         reserve_player_mut(|player| {
@@ -294,7 +286,6 @@ pub trait TestHarness {
         let _ = run_player_command(PlayerVMCommand::MouseUp((x, y))).await;
     }
 
-    #[allow(async_fn_in_public_trait)]
     async fn mouse_down(&mut self, x: i32, y: i32) {
         reserve_player_mut(|player| {
             player.mouse_loc = (x, y);
@@ -303,7 +294,6 @@ pub trait TestHarness {
         let _ = run_player_command(PlayerVMCommand::MouseDown((x, y))).await;
     }
 
-    #[allow(async_fn_in_public_trait)]
     async fn mouse_up(&mut self, x: i32, y: i32) {
         reserve_player_mut(|player| {
             player.mouse_loc = (x, y);
@@ -312,7 +302,6 @@ pub trait TestHarness {
         let _ = run_player_command(PlayerVMCommand::MouseUp((x, y))).await;
     }
 
-    #[allow(async_fn_in_public_trait)]
     async fn mouse_move(&mut self, x: i32, y: i32) {
         reserve_player_mut(|player| {
             player.mouse_loc = (x, y);
@@ -320,7 +309,6 @@ pub trait TestHarness {
         let _ = run_player_command(PlayerVMCommand::MouseMove((x, y))).await;
     }
 
-    #[allow(async_fn_in_public_trait)]
     async fn key_down(&mut self, key: &str, code: u16) {
         reserve_player_mut(|player| {
             player.keyboard_manager.key_down(key.to_string(), code);
@@ -328,7 +316,6 @@ pub trait TestHarness {
         let _ = run_player_command(PlayerVMCommand::KeyDown(key.to_string(), code)).await;
     }
 
-    #[allow(async_fn_in_public_trait)]
     async fn key_up(&mut self, key: &str, code: u16) {
         reserve_player_mut(|player| {
             player.keyboard_manager.key_up(key, code);
@@ -336,7 +323,6 @@ pub trait TestHarness {
         let _ = run_player_command(PlayerVMCommand::KeyUp(key.to_string(), code)).await;
     }
 
-    #[allow(async_fn_in_public_trait)]
     async fn key_press(&mut self, key: &str, code: u16) {
         log_test_action(&format!("Key press"));
         self.key_down(key, code).await;
@@ -344,7 +330,6 @@ pub trait TestHarness {
         self.key_up(key, code).await;
     }
 
-    #[allow(async_fn_in_public_trait)]
     async fn type_text(&mut self, text: &str) {
         log_test_action(&format!("Type: {:?}", text.chars().map(|_| '*').collect::<String>()));
         for ch in text.chars() {
@@ -353,7 +338,6 @@ pub trait TestHarness {
     }
 
     /// Get a sprite's rect as (left, top, right, bottom).
-    #[allow(async_fn_in_public_trait)]
     async fn sprite_rect(&self, sprite_num: usize) -> Result<(i32, i32, i32, i32), String> {
         let rect = self.eval_datum(&format!("sprite({}).rect", sprite_num)).await?;
         match rect {
@@ -369,7 +353,6 @@ pub trait TestHarness {
     /// let snap = player.snapshot_sprite(sprite().member("avatar")).await?;
     /// snapshots.verify("avatar", snap)?;
     /// ```
-    #[allow(async_fn_in_public_trait)]
     async fn snapshot_sprite(&self, query: impl Into<SpriteQuery>) -> Result<SnapshotOutput, String> {
         let query = query.into();
         let sprite_num = self.find_sprite(&query)
@@ -385,7 +368,6 @@ pub trait TestHarness {
     /// let snap = player.snapshot_sprite_isolated(sprite().member("avatar")).await?;
     /// snapshots.verify("avatar_only", snap)?;
     /// ```
-    #[allow(async_fn_in_public_trait)]
     async fn snapshot_sprite_isolated(&self, query: impl Into<SpriteQuery>) -> Result<SnapshotOutput, String> {
         // Default: fall back to the crop approach. Browser harness overrides
         // this with a true isolated render.
@@ -399,7 +381,6 @@ pub trait TestHarness {
     /// player.click_sprite(sprite().member_prefix("nav_")).await?;
     /// player.click_sprite(sprite().number(5)).await?;
     /// ```
-    #[allow(async_fn_in_public_trait)]
     async fn click_sprite(&mut self, query: impl Into<SpriteQuery>) -> Result<(), String> {
         let query = query.into();
         log_test_action(&format!("Click sprite: {}", query));
@@ -415,7 +396,6 @@ pub trait TestHarness {
     /// ```ignore
     /// player.click_sprite_at(sprite().member("roomlist"), 100, 9).await?;
     /// ```
-    #[allow(async_fn_in_public_trait)]
     async fn click_sprite_at(&mut self, query: impl Into<SpriteQuery>, dx: i32, dy: i32) -> Result<(), String> {
         let query = query.into();
         log_test_action(&format!("Click sprite {} at ({:+}, {:+})", query, dx, dy));
