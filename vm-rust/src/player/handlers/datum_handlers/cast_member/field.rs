@@ -1,5 +1,4 @@
 use std::collections::VecDeque;
-use itertools::Itertools;
 
 use crate::{
     director::lingo::datum::{Datum, DatumType, StringChunkExpr, StringChunkSource, StringChunkType, datum_bool},
@@ -136,8 +135,6 @@ impl FieldMemberHandlers {
                 let field_font_size = field.font_size;
                 // Drop the immutable borrow on `member` (held implicitly
                 // via `field`) before we mutably borrow font_manager.
-                drop(field);
-                drop(member);
                 // Use the field's actual font (matching the renderer's
                 // atlas) instead of the system font. Hit-testing against
                 // system Arial widths while the renderer drew with PFR
@@ -411,7 +408,7 @@ impl FieldMemberHandlers {
                 let font_size = Some(field.font_size);
                 let fixed_line_space = field.fixed_line_space;
                 let top_spacing = field.top_spacing;
-                let alignment = field.alignment.clone();
+                let _alignment = field.alignment.clone();
                 let word_wrap = field.word_wrap;
                 let fore_color = field.fore_color.clone().unwrap_or(ColorRef::PaletteIndex(255));
                 let field_width = field.width;
@@ -623,7 +620,7 @@ impl FieldMemberHandlers {
         match prop {
             "text" => borrow_member_mut(
                 member_ref,
-                |player| value.string_value(),
+                |_player| value.string_value(),
                 |cast_member, value| {
                     let field = cast_member.member_type.as_field_mut().unwrap();
                     field.set_text_preserving_caret(value?.trim_end_matches('\0').to_string());
@@ -675,7 +672,7 @@ impl FieldMemberHandlers {
             ),
             "alignment" => borrow_member_mut(
                 member_ref,
-                |player| value.string_value(),
+                |_player| value.string_value(),
                 |cast_member, value| {
                     cast_member.member_type.as_field_mut().unwrap().alignment = Symbol::from_str(&value?).into_builtin_or_error()?;
                     Ok(())
@@ -683,7 +680,7 @@ impl FieldMemberHandlers {
             ),
             "wordWrap" => borrow_member_mut(
                 member_ref,
-                |player| value.bool_value(),
+                |_player| value.bool_value(),
                 |cast_member, value| {
                     cast_member.member_type.as_field_mut().unwrap().word_wrap = value?;
                     Ok(())
@@ -691,7 +688,7 @@ impl FieldMemberHandlers {
             ),
             "width" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     let w = value? as u16;
                     let field = cast_member.member_type.as_field_mut().unwrap();
@@ -704,7 +701,7 @@ impl FieldMemberHandlers {
             ),
             "height" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     let h = value? as u16;
                     let field = cast_member.member_type.as_field_mut().unwrap();
@@ -720,7 +717,7 @@ impl FieldMemberHandlers {
             ),
             "font" => borrow_member_mut(
                 member_ref,
-                |player| value.string_value(),
+                |_player| value.string_value(),
                 |cast_member, value| {
                     cast_member.member_type.as_field_mut().unwrap().font = value?;
                     Ok(())
@@ -728,7 +725,7 @@ impl FieldMemberHandlers {
             ),
             "fontSize" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     let font_size = value? as u16;
                     let field = cast_member.member_type.as_field_mut().unwrap();
@@ -744,7 +741,7 @@ impl FieldMemberHandlers {
             // `set the textStyle of field fieldname to "plain"`.
             "fontStyle" | "textStyle" => borrow_member_mut(
                 member_ref,
-                |player| value.string_value(),
+                |_player| value.string_value(),
                 |cast_member, value| {
                     use crate::player::cast_member::text_style_string_to_byte;
                     let s = value?;
@@ -758,7 +755,7 @@ impl FieldMemberHandlers {
             ),
             "fixedLineSpace" | "lineHeight" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     cast_member
                         .member_type
@@ -770,7 +767,7 @@ impl FieldMemberHandlers {
             ),
             "topSpacing" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     cast_member.member_type.as_field_mut().unwrap().top_spacing = value? as i16;
                     Ok(())
@@ -778,7 +775,7 @@ impl FieldMemberHandlers {
             ),
             "boxType" => borrow_member_mut(
                 member_ref,
-                |player| value.string_value(),
+                |_player| value.string_value(),
                 |cast_member, value| {
                     cast_member.member_type.as_field_mut().unwrap().box_type = Symbol::from_str(&value?).into_builtin_or_error()?;
                     Ok(())
@@ -786,7 +783,7 @@ impl FieldMemberHandlers {
             ),
             "antialias" => borrow_member_mut(
                 member_ref,
-                |player| value.bool_value(),
+                |_player| value.bool_value(),
                 |cast_member, value| {
                     cast_member.member_type.as_field_mut().unwrap().anti_alias = value?;
                     Ok(())
@@ -794,7 +791,7 @@ impl FieldMemberHandlers {
             ),
             "autoTab" => borrow_member_mut(
                 member_ref,
-                |player| value.bool_value(),
+                |_player| value.bool_value(),
                 |cast_member, value| {
                     cast_member.member_type.as_field_mut().unwrap().auto_tab = value?;
                     Ok(())
@@ -802,7 +799,7 @@ impl FieldMemberHandlers {
             ),
             "editable" => borrow_member_mut(
                 member_ref,
-                |player| value.bool_value(),
+                |_player| value.bool_value(),
                 |cast_member, value| {
                     cast_member.member_type.as_field_mut().unwrap().editable = value?;
                     Ok(())
@@ -810,7 +807,7 @@ impl FieldMemberHandlers {
             ),
             "border" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     cast_member.member_type.as_field_mut().unwrap().border = value? as u16;
                     Ok(())
@@ -818,7 +815,7 @@ impl FieldMemberHandlers {
             ),
             "margin" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     cast_member.member_type.as_field_mut().unwrap().margin = value? as u16;
                     Ok(())
@@ -826,7 +823,7 @@ impl FieldMemberHandlers {
             ),
             "boxDropShadow" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     cast_member.member_type.as_field_mut().unwrap().box_drop_shadow = value? as u16;
                     Ok(())
@@ -834,7 +831,7 @@ impl FieldMemberHandlers {
             ),
             "dropShadow" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     cast_member.member_type.as_field_mut().unwrap().drop_shadow = value? as u16;
                     Ok(())
@@ -842,7 +839,7 @@ impl FieldMemberHandlers {
             ),
             "scrollTop" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     // Clamp negative values to 0 — `scrollTop` is a non-
                     // negative pixel offset (Director 11.5 Scripting
@@ -859,7 +856,7 @@ impl FieldMemberHandlers {
             ),
             "hilite" => borrow_member_mut(
                 member_ref,
-                |player| value.bool_value(),
+                |_player| value.bool_value(),
                 |cast_member, value| {
                     cast_member.member_type.as_field_mut().unwrap().hilite = value?;
                     Ok(())
@@ -867,7 +864,7 @@ impl FieldMemberHandlers {
             ),
             "foreColor" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     let v = value? as u8;
                     cast_member.member_type.as_field_mut().unwrap().fore_color = Some(ColorRef::PaletteIndex(v));
@@ -876,7 +873,7 @@ impl FieldMemberHandlers {
             ),
             "backColor" => borrow_member_mut(
                 member_ref,
-                |player| value.int_value(),
+                |_player| value.int_value(),
                 |cast_member, value| {
                     let v = value? as u8;
                     cast_member.member_type.as_field_mut().unwrap().back_color = Some(ColorRef::PaletteIndex(v));
@@ -885,7 +882,7 @@ impl FieldMemberHandlers {
             ),
             "media" => borrow_member_mut(
                 member_ref,
-                |player| value.media_value(),
+                |_player| value.media_value(),
                 |cast_member, value| {
                     let field = cast_member.member_type.as_field_mut().unwrap();
                     match value? {

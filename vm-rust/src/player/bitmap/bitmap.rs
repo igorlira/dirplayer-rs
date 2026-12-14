@@ -2,7 +2,6 @@ use std::{sync::Arc, vec};
 
 use binary_reader::BinaryReader;
 use log::warn;
-use num::ToPrimitive;
 use num_derive::{FromPrimitive, ToPrimitive};
 use std::convert::TryInto;
 
@@ -425,7 +424,7 @@ fn decode_bitmap_4bit(
     width: u16,
     height: u16,
     scan_width: u16,
-    scan_height: u16,
+    _scan_height: u16,
     palette_ref: PaletteRef,
     data: &[u8],
 ) -> Result<Bitmap, String> {
@@ -687,7 +686,7 @@ pub fn decompress_bitmap(
     // clut_cast_lib == 0 means "search all castLibs" — use 0 as sentinel so
     // resolve_unresolved_palette_refs can find the correct palette.
     // clut_cast_lib == -1 means "not set" — use the bitmap's own castLib.
-    let palette_cast_lib = if info.clut_cast_lib > 0 {
+    let _palette_cast_lib = if info.clut_cast_lib > 0 {
         info.clut_cast_lib as u32
     } else if info.clut_cast_lib == 0 && info.palette_id > 0 {
         0 // sentinel: search all castLibs during resolution

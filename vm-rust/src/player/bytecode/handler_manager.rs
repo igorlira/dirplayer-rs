@@ -1,4 +1,4 @@
-use async_recursion::async_recursion;
+use ::async_recursion;
 
 use crate::{
     director::{
@@ -9,7 +9,7 @@ use crate::{
         HandlerExecutionResult, PLAYER_OPT, ScriptError, bytecode::{
             arithmetics::ArithmeticsBytecodeHandler, flow_control::FlowControlBytecodeHandler,
             stack::StackBytecodeHandler,
-        }, reserve_player_mut, scope::ScopeRef, script::Script, symbols::symbol::Symbol, trace_output
+        }, scope::ScopeRef, script::Script, symbols::symbol::Symbol
     },
 };
 
@@ -381,12 +381,12 @@ pub async fn player_execute_bytecode<'a>(
     ctx: &BytecodeHandlerContext,
 ) -> Result<HandlerExecutionResult, ScriptError> {
     // let (opcode, bytecode_text, should_trace) = {
-    let (opcode, should_trace) = {
+    let (opcode, _should_trace) = {
         let player = unsafe { crate::player::player_ref() };
         let scope = player.scopes.get(ctx.scope_ref).unwrap();
 
         let handler = unsafe { &*ctx.handler_def_ptr };
-        let script = unsafe { &*ctx.script_ptr };
+        let _script = unsafe { &*ctx.script_ptr };
         if scope.bytecode_index >= handler.bytecode_array.len() {
             return Ok(HandlerExecutionResult::Stop);
         }

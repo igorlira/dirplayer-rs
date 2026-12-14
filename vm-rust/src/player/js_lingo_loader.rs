@@ -24,7 +24,7 @@ use crate::director::lingo::datum::Datum;
 use crate::player::cast_lib::CastMemberRef;
 use crate::player::allocator::DatumAllocatorTrait;
 use crate::player::datum_ref::DatumRef;
-use crate::player::js_lingo::host_bridge::{JsHostBridge, StubBridge};
+use crate::player::js_lingo::host_bridge::{JsHostBridge};
 use crate::player::js_lingo::value::{JsError, JsObjectRef, JsValue};
 use crate::player::js_lingo::{decode_script, disasm::disassemble, JsScriptIR};
 use crate::player::js_lingo::interpreter::JsRuntime;
@@ -351,7 +351,7 @@ pub fn try_invoke_js_handler(
     }
     let _ = has_receiver;
 
-    let arg_summary = js_args
+    let _arg_summary = js_args
         .iter()
         .map(|v| format!("{:?}", v))
         .collect::<Vec<_>>()

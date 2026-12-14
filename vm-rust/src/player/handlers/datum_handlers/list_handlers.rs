@@ -5,7 +5,6 @@ use log::debug;
 use crate::player::datum_formatting::format_concrete_datum;
 use crate::player::symbols::builtin::BuiltInSymbol;
 use crate::player::symbols::symbol::Symbol;
-use crate::symbol_match;
 use crate::{
     director::lingo::datum::{datum_bool, Datum},
     player::{

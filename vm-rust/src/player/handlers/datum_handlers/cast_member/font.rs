@@ -548,7 +548,7 @@ impl FontMemberHandlers {
         let line_step = line_height + bottom_spacing as f64 + top_spacing as f64;
 
         let mut total_width: f64 = 0.0;
-        let mut y = top_spacing.max(0) as f64;
+        let _y = top_spacing.max(0) as f64;
 
         let raw_lines: Vec<&str> = text.split(|c: char| c == '\r' || c == '\n').collect();
         let mut line_count = 0usize;
@@ -796,7 +796,7 @@ impl FontMemberHandlers {
         // spacing.
         let mut cumulative_pos: u32 = 0;
 
-        let mut push_line = |line: &mut NativeLine, lines_out: &mut Vec<NativeLine>| {
+        let push_line = |line: &mut NativeLine, lines_out: &mut Vec<NativeLine>| {
             lines_out.push(std::mem::take(line));
         };
 
@@ -815,7 +815,7 @@ impl FontMemberHandlers {
             let mut token_is_ws: Option<bool> = None;
             let mut token_start_byte: usize = cur_byte_offset;
 
-            let mut flush_token = |token_text: &mut String,
+            let flush_token = |token_text: &mut String,
                                    is_ws: Option<bool>,
                                    line: &mut NativeLine,
                                    lines_out: &mut Vec<NativeLine>,
@@ -2180,7 +2180,7 @@ impl FontMemberHandlers {
     }
 
     // Convert RGB color to palette index without accessing private fields
-    fn rgb_to_palette_index_safe(rgb: u32, palettes: &PaletteMap) -> u32 {
+    fn rgb_to_palette_index_safe(_rgb: u32, _palettes: &PaletteMap) -> u32 {
         // Simple fallback: just return 36 (white) for now
         // You can implement a more advanced mapping if needed
         36
@@ -2231,25 +2231,25 @@ impl FontMemberHandlers {
 
     // Helper function to draw a single styled character
     fn draw_styled_character(
-        bitmap: &mut Bitmap,
+        _bitmap: &mut Bitmap,
         ch: char,
-        x: i32,
-        y: i32,
-        font: BitmapFont,
-        font_bitmap: &Bitmap,
+        _x: i32,
+        _y: i32,
+        _font: BitmapFont,
+        _font_bitmap: &Bitmap,
         ink: i32,
-        bg_color: u8,
+        _bg_color: u8,
         color_override: Option<u8>,
         palettes: PaletteMap,
     ) -> Result<(), ScriptError> {
         // Get the glyph from the font bitmap
-        let glyph_index = ch as usize;
+        let _glyph_index = ch as usize;
 
         // This depends on your font implementation
         // For now, we'll assume you have a method to draw a character
         // You may need to adjust this based on your font system
 
-        let final_color = color_override.unwrap_or({
+        let _final_color = color_override.unwrap_or({
             // Use default text color from ink
             let palette_index = match ink {
                 36 => 0, // Default to first color (usually white or black)
@@ -2260,7 +2260,7 @@ impl FontMemberHandlers {
 
         // Draw the character at (x, y) with the appropriate color
         // This is a placeholder - adjust based on your actual bitmap drawing code
-        if let Some(palette) = palettes.palettes.first() {
+        if let Some(_palette) = palettes.palettes.first() {
             // Draw character using your existing text rendering system
             // but with the color override applied
         }
@@ -2271,7 +2271,7 @@ impl FontMemberHandlers {
     fn color_ref_to_u8(color: ColorRef) -> u8 {
         match color {
             ColorRef::PaletteIndex(idx) => idx,
-            ColorRef::Rgb(r, g, b) => {
+            ColorRef::Rgb(_r, _g, _b) => {
                 // fallback: find closest palette index
                 0
             }
@@ -2311,7 +2311,7 @@ impl FontMemberHandlers {
                         255 // Default (usually white)
                     };
 
-                    let bg_color = if let Some(bg) = span.style.bg_color {
+                    let _bg_color = if let Some(bg) = span.style.bg_color {
                         Self::rgb_to_palette_index(bg, &palettes)
                     } else {
                         Self::color_ref_to_u8(bitmap.get_bg_color_ref())
@@ -2582,14 +2582,14 @@ impl FontMemberHandlers {
     }
 
     pub fn set_prop(
-        player: &mut DirPlayer,
+        _player: &mut DirPlayer,
         member_ref: &CastMemberRef,
         prop: Symbol,
         value: Datum,
     ) -> Result<(), ScriptError> {
         borrow_member_mut(
             member_ref,
-            |player| (), // no extra data needed
+            |_player| (), // no extra data needed
             |cast_member, _| {
                 if let CastMemberType::Font(font_member) = &mut cast_member.member_type {
                     let prop = prop.into_builtin_or_error()?;

@@ -13,11 +13,8 @@ use crate::player::symbols::symbol::Symbol;
 
 use super::allocator::ScriptInstanceAllocatorTrait;
 use super::cast_lib::{cast_member_ref, CastMemberRef};
-use super::cast_member::{CastMember, CastMemberType, ScriptMember};
-use super::ci_string::CiString;
 use super::script::{Script, ScriptInstance};
 use super::script_ref::ScriptInstanceRef;
-use super::sprite::ColorRef;
 use super::{DatumRef, DirPlayer, ScriptError};
 
 /// Trait that Rust code implements to provide a virtual script's behavior.
@@ -358,6 +355,6 @@ impl VirtualScriptRegistry {
 }
 
 /// Register all built-in virtual scripts.
-pub fn register_virtual_scripts(player: &mut DirPlayer) {
+pub fn register_virtual_scripts(_player: &mut DirPlayer) {
     // VirtualScriptRegistry::register(player, "JavaScriptProxy", Rc::new(javascript_proxy::JavascriptProxy));
 }

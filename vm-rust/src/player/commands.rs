@@ -1,9 +1,7 @@
-use std::collections::HashMap;
 
 use indexmap::IndexMap;
 
 use async_std::channel::Receiver;
-use chrono::Local;
 use log::{warn, debug};
 use manual_future::ManualFuture;
 use url::Url;
@@ -12,7 +10,7 @@ use crate::{
     console_warn,
     director::lingo::datum::{Datum, TimeoutRef},
     js_api::JsApi,
-    player::{PLAYER_OPT, symbols::{builtin::BuiltInSymbol, symbol::Symbol}},
+    player::{symbols::{builtin::BuiltInSymbol, symbol::Symbol}},
     utils::ToHexString,
 };
 
@@ -22,7 +20,7 @@ use super::{
     cast_member::CastMemberType,
     datum_ref::DatumRef,
     events::{
-        player_dispatch_callback_event, player_dispatch_event_to_sprite,
+        player_dispatch_callback_event, 
         player_dispatch_movie_callback, player_wait_available,
         player_dispatch_event_to_sprite_targeted, player_invoke_frame_and_movie_scripts,
     },
@@ -32,8 +30,7 @@ use super::{
     player_alloc_datum, player_call_script_handler, player_dispatch_global_event,
     player_is_playing, reserve_player_mut, reserve_player_ref,
     score::{
-        concrete_sprite_hit_test, get_concrete_sprite_rect, get_sprite_at, get_sprites_at,
-        sprite_has_handler,
+        concrete_sprite_hit_test, get_concrete_sprite_rect, get_sprite_at,
     },
     script_ref::ScriptInstanceRef,
     PlayerVMExecutionItem, ScriptError, ScriptReceiver, PLAYER_TX,
@@ -1100,7 +1097,7 @@ pub async fn run_player_command(command: PlayerVMCommand) -> Result<DatumRef, Sc
             };
 
             if !dispatched_to_sprite {
-                player_invoke_frame_and_movie_scripts(
+                let _ = player_invoke_frame_and_movie_scripts(
                     Symbol::builtin(BuiltInSymbol::MouseUp),
                     &vec![]
                 ).await;
@@ -1139,7 +1136,7 @@ pub async fn run_player_command(command: PlayerVMCommand) -> Result<DatumRef, Sc
                 };
 
                 let script = script?;
-                let handler = script.get_own_handler_ref(Symbol::builtin(BuiltInSymbol::MouseUp))?;
+                let _handler = script.get_own_handler_ref(Symbol::builtin(BuiltInSymbol::MouseUp))?;
 
                 // Try to get the handler
                 let handler = script.get_own_handler_ref(Symbol::builtin(BuiltInSymbol::MouseUp));
@@ -1268,7 +1265,7 @@ pub async fn run_player_command(command: PlayerVMCommand) -> Result<DatumRef, Sc
                     sprite_number as u16,
                 ).await;
             } else {
-                player_invoke_frame_and_movie_scripts(
+                let _ = player_invoke_frame_and_movie_scripts(
                     Symbol::builtin(BuiltInSymbol::RightMouseDown),
                     &vec![],
                 ).await;
@@ -1288,7 +1285,7 @@ pub async fn run_player_command(command: PlayerVMCommand) -> Result<DatumRef, Sc
                     sprite_number as u16,
                 ).await;
             } else {
-                player_invoke_frame_and_movie_scripts(
+                let _ = player_invoke_frame_and_movie_scripts(
                     Symbol::builtin(BuiltInSymbol::RightMouseUp),
                     &vec![],
                 ).await;

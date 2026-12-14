@@ -93,7 +93,7 @@ impl ScoreFrameChannelData {
 
 impl ScoreFrameChannelData {
     pub fn read_with_size(reader: &mut BinaryReader, sprite_record_size: u16) -> Result<ScoreFrameChannelData, String> {
-        let start_pos = reader.pos;
+        let _start_pos = reader.pos;
         let sz = sprite_record_size as usize;
 
         // Core fields: 20 bytes (always present for D5+)
@@ -153,8 +153,8 @@ impl ScoreFrameChannelData {
         let mut color_code_low4: u8 = 0;
         let mut sprite_flags: u8 = 0;
         let mut reserved_23: u8 = 0;
-        let mut reserved_28: u16 = 0;
-        let mut reserved_32: u16 = 0;
+        let reserved_28: u16 = 0;
+        let reserved_32: u16 = 0;
 
         if sz >= 22 {
             let color_code = reader.read_u8()

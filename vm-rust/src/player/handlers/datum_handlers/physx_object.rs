@@ -8,7 +8,7 @@
 use std::collections::VecDeque;
 
 use crate::{
-    director::lingo::datum::{Datum, DatumType, PhysXObjectRef},
+    director::lingo::datum::{Datum, DatumType},
     player::{
         cast_lib::CastMemberRef,
         cast_member::{CastMemberType, PhysXBodyType, PhysXConstraintKind, PhysXShapeKind, PhysXSleepMode},
@@ -939,8 +939,8 @@ impl PhysXObjectDatumHandlers {
         };
 
         match_ci!(prop, {
-            "pointA" => { if let Datum::Vector(v) = &value { c.anchor_a = *v; } else { return Err(ScriptError::new("Expected vector".to_string())); } },
-            "pointB" => { if let Datum::Vector(v) = &value { c.anchor_b = *v; } else { return Err(ScriptError::new("Expected vector".to_string())); } },
+            "pointA" => if let Datum::Vector(v) = &value { c.anchor_a = *v; } else { return Err(ScriptError::new("Expected vector".to_string())); },
+            "pointB" => if let Datum::Vector(v) = &value { c.anchor_b = *v; } else { return Err(ScriptError::new("Expected vector".to_string())); },
             "stiffness" => { c.stiffness = value.to_float()?; },
             "damping" => { c.damping = value.to_float()?; },
             "restLength" | "length" => { c.rest_length = value.to_float()?; },
@@ -968,12 +968,12 @@ impl PhysXObjectDatumHandlers {
             "linearLimit" => { c.d6_linear_limit = limit_arg; },
 
             // --- D6 local joint frame ---
-            "localAxisA" => { if let Datum::Vector(v) = &value { c.d6_local_axis_a = Some(*v); } },
-            "localNormalA" => { if let Datum::Vector(v) = &value { c.d6_local_normal_a = Some(*v); } },
-            "localAxisB" => { if let Datum::Vector(v) = &value { c.d6_local_axis_b = Some(*v); } },
-            "localNormalB" => { if let Datum::Vector(v) = &value { c.d6_local_normal_b = Some(*v); } },
-            "localAnchorA" => { if let Datum::Vector(v) = &value { c.d6_local_anchor_a = Some(*v); } },
-            "localAnchorB" => { if let Datum::Vector(v) = &value { c.d6_local_anchor_b = Some(*v); } },
+            "localAxisA" => if let Datum::Vector(v) = &value { c.d6_local_axis_a = Some(*v); },
+            "localNormalA" => if let Datum::Vector(v) = &value { c.d6_local_normal_a = Some(*v); },
+            "localAxisB" => if let Datum::Vector(v) = &value { c.d6_local_axis_b = Some(*v); },
+            "localNormalB" => if let Datum::Vector(v) = &value { c.d6_local_normal_b = Some(*v); },
+            "localAnchorA" => if let Datum::Vector(v) = &value { c.d6_local_anchor_a = Some(*v); },
+            "localAnchorB" => if let Datum::Vector(v) = &value { c.d6_local_anchor_b = Some(*v); },
 
             _ => return Err(ScriptError::new(format!("Cannot set constraint property: {}", prop))),
         });

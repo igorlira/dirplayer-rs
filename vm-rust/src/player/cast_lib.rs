@@ -8,7 +8,7 @@ use crate::{
         cast::CastDef, chunks::sound::SoundChunk, enums::{ScriptType, BitmapInfo, SoundInfo},
         file::{read_director_file_bytes, DirectorFile},
         lingo::{datum::Datum, script::ScriptContext},
-    }, js_api::JsApi, player::{cast_member::ScriptMember, ci_string::CiString, symbols::{builtin::BuiltInSymbol, symbol::Symbol}}, utils::{get_base_url, get_basename_no_extension, log_i}
+    }, js_api::JsApi, player::{cast_member::ScriptMember, ci_string::symbols::{builtin::BuiltInSymbol, symbol::Symbol}}, utils::{get_base_url, get_basename_no_extension, log_i}
 };
 
 use super::{
@@ -27,7 +27,7 @@ use super::{
     net_task::NetResult,
     reserve_player_mut,
     script::Script,
-    ScriptError, PLAYER_OPT,
+    ScriptError, 
 };
 
 pub type CastLibNumber = u32;
@@ -282,7 +282,7 @@ impl CastLib {
         &mut self,
         prop: Symbol,
         value: Datum,
-        datums: &DatumAllocator,
+        _datums: &DatumAllocator,
     ) -> Result<(), ScriptError> {
         // TODO
         match prop.into_builtin() {

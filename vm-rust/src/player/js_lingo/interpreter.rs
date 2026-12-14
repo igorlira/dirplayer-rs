@@ -16,12 +16,12 @@ use crate::player::symbols::symbol::Symbol;
 
 use super::opcodes::JsOp;
 use super::value::{
-    JsArray, JsArrayRef, JsError, JsFunction, JsFunctionRef, JsObject, JsObjectRef, JsValue,
+    JsArray, JsError, JsFunction, JsFunctionRef, JsObject, JsObjectRef, JsValue,
     NativeFn,
 };
 use super::variable_length::{read_i16_operand, read_i32_operand, read_u16_operand, read_u32_operand};
 use super::xdr::{
-    iter_ops, JsAtom, JsBindingKind, JsFunctionAtom, JsFunctionBinding, JsScriptIR, JsTryNote,
+    JsAtom, JsBindingKind, JsFunctionBinding, JsScriptIR, JsTryNote,
 };
 
 /// One frame on the interpreter call stack.

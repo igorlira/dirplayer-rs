@@ -163,7 +163,7 @@ impl PxsSolverSoa {
 
             let inv_mass0 = bodies[a as usize].inverse_mass;
             let inv_mass1 = bodies[b as usize].inverse_mass;
-            let mut hdr = SolverContactHeader {
+            let hdr = SolverContactHeader {
                 normal: hdr_normal,
                 inv_mass0, inv_mass1,
                 ang_dom0: 1.0, ang_dom1: 1.0,
@@ -181,8 +181,8 @@ impl PxsSolverSoa {
 
             for k in block_start..block_end {
                 let c = &contacts[k];
-                let atom_a = &bodies[a as usize];
-                let atom_b = &bodies[b as usize];
+                let _atom_a = &bodies[a as usize];
+                let _atom_b = &bodies[b as usize];
                 let ra = sub(c.point, [0.0, 0.0, 0.0]); // point already in world coords; ra = point - bodyA.position is computed by caller as (c.point - bodyA.position) — we pass `point` here as (point - bodyA.position). See sub_step.
                 // Actually, the caller will subtract body positions before passing — the point field of SoaContactInput is the "ra" / "rb" relative offset for body A. To keep the SoA module body-position-agnostic we accept already-transformed points. The caller computes ra = world_point - bodyA.pos and passes as `point` (then we use it as both ra and rb when bodies have the same position — which is wrong if bodies are at different positions). The cleaner fix: caller passes both ra and rb. Let's add those fields to SoaContactInput.
                 // For now we use a simple pattern that works when caller passes WORLD point and we compute ra/rb from body positions stored externally. But we don't have those... so let's just rely on the caller.

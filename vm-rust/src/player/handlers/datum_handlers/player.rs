@@ -71,7 +71,7 @@ impl PlayerDatumHandlers {
                     "Invalid call _player.{handler_name}({subject})"
                 )))
             }),
-            _ => reserve_player_ref(|player| {
+            _ => reserve_player_ref(|_player| {
                 Err(ScriptError::new_code(
                     ScriptErrorCode::HandlerNotFound,
                     format!("No handler {handler_name} for player datum"),

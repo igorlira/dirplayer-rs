@@ -8,11 +8,11 @@ use crate::{
         datum::{Datum, StringChunkType},
     },
     player::{
-        DatumRef, DirPlayer, HandlerExecutionResult, PLAYER_OPT, ScriptError, allocator::{DatumAllocatorTrait, ScriptInstanceAllocatorTrait}, handlers::datum_handlers::{
+        DatumRef, DirPlayer, HandlerExecutionResult, ScriptError, allocator::{DatumAllocatorTrait, ScriptInstanceAllocatorTrait}, handlers::datum_handlers::{
             cast_member_ref::CastMemberRefHandlers,
             string_chunk::StringChunkUtils,
         }, reserve_player_mut, score::{sprite_get_prop, sprite_set_prop}, script::{
-            get_current_handler_def, get_obj_prop,
+            get_obj_prop,
             player_set_obj_prop, script_get_prop, script_get_static_prop, script_set_prop,
             script_set_static_prop,
         }, symbols::{builtin::BuiltInSymbol, symbol::Symbol}
@@ -53,7 +53,7 @@ impl GetSetUtils {
     }
 
     pub fn get_top_level_prop(
-        player: &mut DirPlayer,
+        _player: &mut DirPlayer,
         prop_name: Symbol,
     ) -> Result<Datum, ScriptError> {
         match prop_name.into_builtin() {
@@ -194,7 +194,7 @@ impl GetSetBytecodeHandler {
                 scope.stack.pop().unwrap()
             };
 
-            if let Datum::XmlRef(xml_id) = player.get_datum(&obj_datum_ref) {
+            if let Datum::XmlRef(_xml_id) = player.get_datum(&obj_datum_ref) {
                 let result_ref =
                     crate::player::handlers::datum_handlers::xml::XmlDatumHandlers::get_prop(
                         player,

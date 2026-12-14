@@ -526,7 +526,7 @@ impl From<&[u8]> for FilmLoopInfo {
         if let Ok(w) = reader.read_u16() {
             width = w;
         }
-        if let Ok(f) = reader.read_u24() {
+        if let Ok(_f) = reader.read_u24() {
             // This is the line that was causing the panic.
             // We now safely read it and ignore the value.
         }
@@ -934,8 +934,8 @@ impl Shockwave3dInfo {
         // rect   @ abs 0x5E, 0x62, 0x66, 0x6A → (left=0, top=0, bottom=240, right=320)
         // preload@ abs 0x6E → o+0x53 = 1
         if bytes.len() < o + 0x57 { return None; }
-        let mut reg_y       = i32::from_be_bytes([bytes[o+0x3B], bytes[o+0x3C], bytes[o+0x3D], bytes[o+0x3E]]);
-        let mut reg_x       = i32::from_be_bytes([bytes[o+0x3F], bytes[o+0x40], bytes[o+0x41], bytes[o+0x42]]);
+        let reg_y       = i32::from_be_bytes([bytes[o+0x3B], bytes[o+0x3C], bytes[o+0x3D], bytes[o+0x3E]]);
+        let reg_x       = i32::from_be_bytes([bytes[o+0x3F], bytes[o+0x40], bytes[o+0x41], bytes[o+0x42]]);
         let rect_left   = i32::from_be_bytes([bytes[o+0x43], bytes[o+0x44], bytes[o+0x45], bytes[o+0x46]]);
         let rect_top    = i32::from_be_bytes([bytes[o+0x47], bytes[o+0x48], bytes[o+0x49], bytes[o+0x4A]]);
         let rect_bottom = i32::from_be_bytes([bytes[o+0x4B], bytes[o+0x4C], bytes[o+0x4D], bytes[o+0x4E]]);
@@ -1438,7 +1438,7 @@ impl FontInfo {
 
         // Now parse the font data
         // Based on "00 00 00 2c" after "font", seems like another length or data field
-        let data_length = reader.read_u32().ok()?;
+        let _data_length = reader.read_u32().ok()?;
 
         // Try to read font info fields
         // The structure might be different, let's try to find font_id, size, style
@@ -1928,7 +1928,7 @@ impl TextMemberData {
         reader.set_endian(Endian::Big);
 
         // Read outer structure
-        let length = reader.read_u32().ok()?;
+        let _length = reader.read_u32().ok()?;
         let fourcc_bytes = reader.read_bytes(4).ok()?;
         let fourcc = String::from_utf8_lossy(&fourcc_bytes);
 
@@ -1960,8 +1960,8 @@ impl TextMemberData {
         debug!("🔢 Character count: {}, Size: {}", char_count, size3);
 
         // Read the remaining values before 3TEX
-        let val1 = reader.read_u32().ok()?;
-        let val2 = reader.read_u32().ok()?;
+        let _val1 = reader.read_u32().ok()?;
+        let _val2 = reader.read_u32().ok()?;
         let val3_bytes_slice = reader.read_bytes(4).ok()?; // mutable borrow
         let val3_bytes: [u8; 4] = val3_bytes_slice.try_into().ok()?; // copy into fixed array
         let current_pos = reader.pos; // safe now
@@ -1991,7 +1991,7 @@ impl TextMemberData {
 
     fn parse_tex_section(
         reader: &mut BinaryReader,
-        expected_char_count: u32,
+        _expected_char_count: u32,
     ) -> Option<TexSection> {
         let tex_length = reader.read_u32().ok()?;
         debug!("📦 3TEX section length: {}", tex_length);
@@ -2048,7 +2048,7 @@ impl TextMemberData {
         let mut text = String::new();
 
         // Save current reader position (start of child chunks)
-        let text_start_pos = reader.pos;
+        let _text_start_pos = reader.pos;
 
         while reader.pos + 8 <= reader.data.len() {
             // Each chunk: [length:u32][type:4bytes][data]

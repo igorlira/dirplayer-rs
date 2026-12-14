@@ -3475,7 +3475,7 @@ impl CastMember {
                 sc.set_metadata(m.sample_rate, 1, if m.is_compressed { 0 } else { 16 });
                 Some(sc)
             }
-            Chunk::CastMember(cm) => {
+            Chunk::CastMember(_cm) => {
                 // CastMemberChunk has no children; nothing to recurse
                 None
             }
@@ -5625,9 +5625,9 @@ impl CastMember {
             }
             MemberType::Script => {
                 let member_info = chunk.member_info.as_ref().unwrap();
-                let mut script_id = member_info.header.script_id;
+                let script_id = member_info.header.script_id;
                 let script_type = chunk.specific_data.script_type().unwrap();
-                let has_script = lctx.as_ref()
+                let _has_script = lctx.as_ref()
                     .map(|ctx| ctx.scripts.contains_key(&script_id))
                     .unwrap_or(false);
 
@@ -5998,7 +5998,7 @@ impl CastMember {
                     .unwrap_or(0);
                 
                 let behavior_script_ref = if script_id > 0 {
-                    let script_chunk = &lctx.as_ref().unwrap().scripts[&script_id];
+                    let _script_chunk = &lctx.as_ref().unwrap().scripts[&script_id];
 
                     // Create the behavior script reference
                     Some(CastMemberRef {

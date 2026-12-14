@@ -1010,7 +1010,7 @@ pub fn divide_datums(
             let (vals, flags) = inline_scalar_2(*a, *af, d, true, |x, y| x / y);
             Datum::Point(vals, flags)
         }
-        (Datum::Float(left), Datum::Point(b, bf)) => {
+        (Datum::Float(left), Datum::Point(b, _bf)) => {
             let vals = [
                 if b[0] == 0.0 { 0.0 } else { left / b[0] },
                 if b[1] == 0.0 { 0.0 } else { left / b[1] },

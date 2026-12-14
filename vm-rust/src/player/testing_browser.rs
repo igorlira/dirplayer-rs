@@ -342,7 +342,7 @@ impl TestHarness for BrowserTestPlayer {
     }
 
     fn snapshot_stage(&self) -> SnapshotOutput {
-        use crate::rendering::{RENDERER_LOCK, with_renderer_mut};
+        use crate::rendering::{with_renderer_mut};
         use crate::rendering_gpu::Renderer;
 
         Self::ensure_renderer();

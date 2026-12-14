@@ -215,7 +215,7 @@ pub fn datum_equals(
             _ => false
         }),
 
-        (CursorRef(a), o) | (o, CursorRef(a)) => Ok(match o {
+        (CursorRef(_a), o) | (o, CursorRef(a)) => Ok(match o {
             // TODO: is equality based on value?
             _ => false
         }),
@@ -348,7 +348,7 @@ pub fn datum_equals(
             _ => false
         }),
 
-        (Media(a), o) | (o, Media(a)) => Ok(match o {
+        (Media(_a), o) | (o, Media(a)) => Ok(match o {
             // TODO: is equality based on value?
             _ => false
         }),
@@ -720,7 +720,7 @@ pub fn datum_less_than(left: &Datum, right: &Datum, allocator: &DatumAllocator) 
     }
 }
 
-pub fn datum_is_zero(datum: &Datum, datums: &DatumAllocator) -> Result<bool, ScriptError> {
+pub fn datum_is_zero(datum: &Datum, _datums: &DatumAllocator) -> Result<bool, ScriptError> {
     Ok(match datum {
         Datum::Int(value) => *value == 0,
         Datum::Float(value) => *value == 0.0,

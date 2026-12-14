@@ -374,7 +374,7 @@ fn parse_character_records_pfr1(
 
 /// Initialize font-level stroke tables from physical font bounding box
 pub fn initialize_stroke_tables_fallback(record: &mut PhysicalFontRecord) {
-    let x_min = record.x_min as i32;
+    let _x_min = record.x_min as i32;
     let x_max = record.x_max as i32;
     let y_min = record.y_min as i32;
     let y_max = record.y_max as i32;

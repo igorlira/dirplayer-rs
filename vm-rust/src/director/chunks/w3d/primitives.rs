@@ -155,7 +155,7 @@ pub fn extrude_contour(contour: &[[f32; 2]], depth: f32) -> (Vec<[f32; 3]>, Vec<
     }
 
     // Side faces (quads as 2 triangles each)
-    let side_start = positions.len() as u32;
+    let _side_start = positions.len() as u32;
     for i in 0..n {
         let next = (i + 1) % n;
         let p0 = contour[i];

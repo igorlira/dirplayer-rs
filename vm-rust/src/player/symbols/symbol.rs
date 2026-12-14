@@ -1,6 +1,5 @@
 use std::fmt::Display;
 
-use itertools::Format;
 use lasso::Spur;
 
 use crate::player::{ScriptError, symbols::{builtin::BuiltInSymbol, symbol_table::{SYMBOL_TABLE, get_symbol_spur}}};

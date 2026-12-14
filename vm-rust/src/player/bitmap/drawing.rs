@@ -8,7 +8,7 @@ use crate::{
         lingo::datum::Datum,
     },
     player::{
-        Score, Sprite, bitmap::bitmap::{PaletteRef, BuiltInPalette, get_system_default_palette}, font::{BitmapFont, bitmap_font_copy_char}, geometry::IntRect, reserve_player_mut, sprite::{ColorRef, is_skew_flip}, symbols::builtin::BuiltInSymbol
+        Score, Sprite, bitmap::bitmap::{PaletteRef, BuiltInPalette, get_system_default_palette}, font::{BitmapFont, bitmap_font_copy_char}, geometry::IntRect, sprite::{ColorRef, is_skew_flip}, symbols::builtin::BuiltInSymbol
     },
 };
 
@@ -4348,7 +4348,6 @@ mod shrink_sampling_tests {
 }
 
 mod ink_colour_tests {
-    use super::blend_pixel;
 
     const WHITE: (u8, u8, u8) = (255, 255, 255);
     const BLACK: (u8, u8, u8) = (0, 0, 0);

@@ -613,7 +613,7 @@ impl BuiltInHandlerManager {
         Ok(DatumRef::Void)
     }
 
-    fn clear_globals(args: &Vec<DatumRef>) -> Result<DatumRef, ScriptError> {
+    fn clear_globals(_args: &Vec<DatumRef>) -> Result<DatumRef, ScriptError> {
         reserve_player_mut(|player| {
             player.globals.clear();
             player.initialize_globals();
@@ -716,7 +716,7 @@ impl BuiltInHandlerManager {
         if reserve_player_ref(|player| player.get_datum(&args[0]).is_void()) {
             return Ok(DatumRef::Void);
         }
-        let (handler_name, args, instance_ids, list_count) = reserve_player_mut(|player| {
+        let (handler_name, args, instance_ids, _list_count) = reserve_player_mut(|player| {
             let handler_name = player.get_datum(&args[0]);
             let receiver_clone = player.get_datum(receiver_ref).clone();
             let args = args[2..].to_vec();
@@ -811,7 +811,6 @@ impl BuiltInHandlerManager {
     /// Properties accepted but unused (Director defaults pass through):
     ///   #dither, #linked, #remapImageToStage.
     async fn import_file_into(args: &Vec<DatumRef>) -> Result<DatumRef, ScriptError> {
-        use crate::player::bitmap::bitmap::{BuiltInPalette};
         use crate::player::cast_member::CastMemberType;
 
         if args.is_empty() {
@@ -2908,7 +2907,7 @@ impl BuiltInHandlerManager {
             
             for frame_num in start_frame..=end_frame {
                 // Check channel initialization data for this frame
-                for (frame_index, channel_index, data) in &player.movie.score.channel_initialization_data {
+                for (frame_index, _channel_index, data) in &player.movie.score.channel_initialization_data {
                     if *frame_index + 1 == frame_num {
                         // Skip empty sprites
                         if data.cast_lib > 0 && data.cast_member > 0 {

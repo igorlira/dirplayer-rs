@@ -1729,11 +1729,11 @@ impl Shockwave3dObjectDatumHandlers {
                                             };
                                             ov.source_texture_lower = ov.source_texture;
                                         },
-                                        "loc" => { if let Some(v) = loc_vals { ov.loc = v; } },
+                                        "loc" => if let Some(v) = loc_vals { ov.loc = v; },
                                         "blend" => ov.blend = value.to_float().unwrap_or(100.0),
                                         "scale" => ov.scale = value.to_float().unwrap_or(1.0),
                                         "rotation" => ov.rotation = value.to_float().unwrap_or(0.0),
-                                        "regPoint" => { if let Some(v) = reg_vals { ov.reg_point = v; } },
+                                        "regPoint" => if let Some(v) = reg_vals { ov.reg_point = v; },
                                         _ => {},
                                     })
                                 }
@@ -4609,7 +4609,6 @@ impl Shockwave3dObjectDatumHandlers {
                                     }
                                 }
                                 // Fall through to model resource bindings
-                                use crate::director::chunks::w3d::types::W3dNodeType;
                                 let mut shader_names: Vec<Symbol> = Vec::new();
 
                                 let node = scene.nodes.iter().find(|n| n.name == s3d_ref.name);
@@ -5451,7 +5450,7 @@ impl Shockwave3dObjectDatumHandlers {
                     };
                     // Get camera transform
                     let cam_transform = get_node_transform(player, &member_ref, s3d_ref.name);
-                    let cam_pos = [cam_transform[12], cam_transform[13], cam_transform[14]];
+                    let _cam_pos = [cam_transform[12], cam_transform[13], cam_transform[14]];
                     let view_matrix = invert_transform_f32(&cam_transform);
                     // Get viewport size from sprite (default 320x240)
                     let vw = player.movie.rect.width() as f32;

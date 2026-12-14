@@ -22,9 +22,8 @@ use web_sys::{HtmlCanvasElement, WebGl2RenderingContext};
 use std::collections::HashMap;
 
 use crate::player::{
-    DirPlayer, bitmap::{bitmap::{Bitmap, PaletteRef, get_system_default_palette, resolve_color_ref}, drawing::CopyPixelsParams}, cast_lib::CastMemberRef, cast_member::CastMemberType, datum_ref::DatumRef, font::{GlyphPreference, get_glyph_preference, measure_text, measure_text_wrapped}, geometry::IntRect, handlers::datum_handlers::cast_member::font::{FontMemberHandlers, HtmlStyle, StyledSpan, TextAlignment}, score::{ScoreRef, get_concrete_sprite_render_rect as get_concrete_sprite_rect, get_sprite_at}, sprite::{ColorRef, CursorRef, is_skew_flip}, symbols::{builtin::BuiltInSymbol, symbol::Symbol}
+    DirPlayer, bitmap::{bitmap::{Bitmap, PaletteRef, get_system_default_palette, resolve_color_ref}, drawing::CopyPixelsParams}, cast_lib::CastMemberRef, cast_member::CastMemberType, datum_ref::font::{GlyphPreference, get_glyph_preference, measure_text, measure_text_wrapped}, geometry::IntRect, handlers::datum_handlers::cast_member::font::{FontMemberHandlers, HtmlStyle, StyledSpan, TextAlignment}, score::{ScoreRef, get_concrete_sprite_render_rect as get_concrete_sprite_rect, get_sprite_at}, sprite::{ColorRef, is_skew_flip}, symbols::{builtin::BuiltInSymbol, symbol::Symbol}
 };
-use crate::director::lingo::datum::Datum;
 use crate::js_api::JsApi;
 use crate::rendering::{render_score_to_bitmap_with_offset, FilmLoopParentProps};
 
@@ -771,7 +770,7 @@ impl WebGL2Renderer {
     pub fn draw_frame(&mut self, player: &mut DirPlayer) {
         self.frame_count += 1;
         // Increment sprite debug frame counter
-        let df = SPRITE_DEBUG_FRAME.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let _df = SPRITE_DEBUG_FRAME.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 
         // Sync persistent Transform3d datums → node_transforms for in-place mutations
         // (e.g. model.transform.position = vector(...) used by overlay/HUD scripts)
@@ -1573,7 +1572,7 @@ impl WebGL2Renderer {
             // colour. The score's bgColor for such a sprite is whatever the
             // author left there, usually white, so a GIF with any other
             // background drew as a solid box.
-            let bg_color = if crate::player::gif::is_gif_member(player, member_ref.cast_lib, member_ref.cast_member) {
+            let _bg_color = if crate::player::gif::is_gif_member(player, member_ref.cast_lib, member_ref.cast_member) {
                 player.movie.cast_manager.find_member_by_ref(&member_ref)
                     .map(|m| m.bg_color.clone())
                     .unwrap_or_else(|| sprite.bg_color.clone())
@@ -4837,7 +4836,7 @@ impl WebGL2Renderer {
         // Ink 40 (Lighten) uses color-key transparency: skip bgColor pixels
         // For indexed bitmaps: use palette index comparison in texture (baked alpha)
         // For 16-bit and 32-bit: use RGB color-key in shader
-        let should_use_colorkey_ink40 = ink == 40 && (is_16bit || (is_32bit && !bitmap.use_alpha));
+        let _should_use_colorkey_ink40 = ink == 40 && (is_16bit || (is_32bit && !bitmap.use_alpha));
         // For indexed ink 40, we bake transparency based on palette index
         let is_ink40_indexed_transparent = ink == 40 && is_indexed_not_1bit;
         // For indexed ink 37/39, bake transparency based on palette index
@@ -6081,7 +6080,7 @@ impl WebGL2Renderer {
         };
         let font_bitmap = &font_bitmap_owned;
 
-        let mut render_width = width as u16;
+        let render_width = width as u16;
         let mut render_height = height as u16;
         let mut render_line_spacing = line_spacing;
         // Width used for word-wrap measurement (text fold point). Defaults
@@ -6416,14 +6415,14 @@ impl WebGL2Renderer {
             let mut last_glyph_bottom: i32 = 0;
 
             // Resolve foreground color to RGB once for PFR direct copy
-            let fg_color_rgb = resolve_color_ref(
+            let _fg_color_rgb = resolve_color_ref(
                 &palettes,
                 fg_color,
                 &PaletteRef::BuiltIn(get_system_default_palette()),
                 8,
             );
 
-                let mut render_line = |line: &str, y_pos: i32, bitmap: &mut Bitmap| {
+                let render_line = |line: &str, y_pos: i32, bitmap: &mut Bitmap| {
                     let line_width: i32 = line
                         .chars()
                         .map(|c| font.get_char_advance(c as u8) as i32)
@@ -6739,7 +6738,7 @@ impl WebGL2Renderer {
 
                 let fallback_color = fg_color.clone();
                 let base_size = font_size.max(1) as i32;
-                let native_char_height = font.char_height.max(1) as i32;
+                let _native_char_height = font.char_height.max(1) as i32;
 
                 let color_from_style = |style: &HtmlStyle| -> ColorRef {
                     if let Some(c) = style.color {
@@ -7065,7 +7064,7 @@ impl WebGL2Renderer {
 
                     let mut x = start_x;
                     for run in line.runs {
-                        let mut run_params = CopyPixelsParams {
+                        let run_params = CopyPixelsParams {
                             blend: params.blend,
                             ink: params.ink,
                             color: run.style.color.clone(),

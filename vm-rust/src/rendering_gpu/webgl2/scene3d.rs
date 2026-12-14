@@ -1228,7 +1228,7 @@ void main() {
 
         let mut mesh_groups: HashMap<Symbol, Vec<Mesh3dBuffers>> = HashMap::new();
         let mut mesh_signatures: HashMap<Symbol, u64> = HashMap::new();
-        let mut all_meshes = Vec::new();
+        let all_meshes = Vec::new();
         // Meshes may only be carried over when NOTHING about the geometry has
         // changed: `#sds` rewrites it, and `mesh_content_version` is the scene's
         // own "geometry was mutated" signal.
@@ -2149,7 +2149,7 @@ void main() {
                 }
             } else if !scene.motions.is_empty() {
                 // Determine which motion to play: use runtime current_motion, or fallback to first
-                let is_playing = runtime_state.map(|rs| rs.animation_playing).unwrap_or(true);
+                let _is_playing = runtime_state.map(|rs| rs.animation_playing).unwrap_or(true);
                 let play_rate = runtime_state.map(|rs| rs.play_rate).unwrap_or(1.0);
                 let anim_scale = runtime_state.map(|rs| rs.animation_scale).unwrap_or(1.0);
                 let is_loop = runtime_state.map(|rs| rs.animation_loop).unwrap_or(true);
@@ -3683,7 +3683,7 @@ void main() {
         &mut self,
         context: &WebGL2Context,
         member_key: (i32, i32),
-        scene: &W3dScene,
+        _scene: &W3dScene,
         width: u32,
         height: u32,
         runtime_state: Option<&crate::player::cast_member::Shockwave3dRuntimeState>,
@@ -3726,13 +3726,13 @@ void main() {
             // Now copy RTT texture into the named texture in MemberGpuData
             if let Some(gpu_data) = self.member_data.get_mut(&member_key) {
                 let tex_key = *tex_name;
-                if let Some(existing_tex) = gpu_data.textures.get(&tex_key) {
+                if let Some(_existing_tex) = gpu_data.textures.get(&tex_key) {
                     // Copy RTT result into existing texture via blit
                     // For simplicity, just replace the texture reference
                     // (proper impl would use glCopyTexSubImage2D)
                 }
                 // Insert/replace the RTT texture as the named texture
-                if let Some(ref rtt_tex) = self.rtt_texture {
+                if let Some(ref _rtt_tex) = self.rtt_texture {
                     // Create a copy texture and blit into it
                     let copy_tex = gl.create_texture().ok_or("rtt copy")?;
                     gl.bind_texture(WebGl2RenderingContext::TEXTURE_2D, Some(&copy_tex));
@@ -4849,7 +4849,7 @@ void main() {
         scene: &W3dScene,
         resource_name: Symbol,
         model_name: Symbol,
-        gpu_data: &MemberGpuData,
+        _gpu_data: &MemberGpuData,
         runtime_state: Option<&crate::player::cast_member::Shockwave3dRuntimeState>,
     ) -> bool {
         // Only skin models that have a matching skeleton — no fallback to first()
@@ -5230,7 +5230,7 @@ void main() {
     }
 
     /// Set up lighting uniforms from scene lights
-    fn setup_lights(&self, gl: &WebGl2RenderingContext, shader: &Shader3d, scene: &W3dScene, camera_pos: &[f32; 3],
+    fn setup_lights(&self, gl: &WebGl2RenderingContext, shader: &Shader3d, scene: &W3dScene, _camera_pos: &[f32; 3],
         runtime_state: Option<&crate::player::cast_member::Shockwave3dRuntimeState>,
     ) {
         let mut positions = [0.0f32; 24]; // 8 * 3

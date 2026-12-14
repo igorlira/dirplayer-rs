@@ -745,7 +745,7 @@ pub async fn player_key_up(key: String, code: u16) -> Result<DatumRef, ScriptErr
     crate::player::events::with_event_scope(player_key_up_inner(key, code)).await
 }
 
-async fn player_key_up_inner(key: String, code: u16) -> Result<DatumRef, ScriptError> {
+async fn player_key_up_inner(_key: String, _code: u16) -> Result<DatumRef, ScriptError> {
     if !player_is_playing().await {
         return Ok(DatumRef::Void);
     }
