@@ -3425,7 +3425,6 @@ impl CastMember {
     fn find_sound_chunk_in_def(def: &CastMemberDef) -> Option<SoundChunk> {
         // First check for direct sound/media chunks
         for child_opt in &def.children {
-            #[allow(dead_code)]
             if let Some(child) = child_opt {
                 match child {
                     Chunk::Sound(s) => return Some(s.clone()),
