@@ -532,6 +532,7 @@ impl CastLib {
                         script_id: 0,
                         member_script_ref: None,
                         info: BitmapInfo::default(),
+                        file_name: String::new(),
                     }),
                 ))
             },
