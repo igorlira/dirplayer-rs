@@ -16,7 +16,6 @@ pub struct CastMemberChunk {
     pub member_info: Option<CastMemberInfoChunk>,
 }
 
-#[allow(dead_code)]
 pub struct CastMemberDef {
     pub chunk: CastMemberChunk,
     pub children: Vec<Option<Chunk>>,
@@ -30,6 +29,7 @@ impl CastMemberChunk {
     }
 
     // Helper to read u32 safely
+    #[allow(dead_code)]
     fn read_u32_safe(reader: &mut BinaryReader) -> Option<u32> {
         reader.read_u32().ok()
     }
