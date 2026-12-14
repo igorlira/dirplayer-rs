@@ -585,7 +585,7 @@ mod tests {
                 .unwrap();
                 match v {
                     Datum::String(s) => assert_eq!(s, "level.png"),
-                    other => panic!("expected fileName string, got {other:?}"),
+                    _other => panic!("expected fileName string datum"),
                 }
             });
         });
