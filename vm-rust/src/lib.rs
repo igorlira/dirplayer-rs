@@ -1,5 +1,5 @@
 #![allow(static_mut_refs)]
-#![allow(unknown_lints, async_fn_in_public_trait)]
+#![allow(unknown_lints, async_fn_in_trait)]
 pub mod cursor;
 pub mod io;
 pub mod js_api;
