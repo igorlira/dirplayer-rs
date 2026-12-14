@@ -83,6 +83,7 @@ impl BitmapMemberHandlers {
             Some(BuiltInSymbol::UseAlpha) => Ok(Datum::Int(if bitmap_member.info.use_alpha { 1 } else { 0 })),
             Some(BuiltInSymbol::TrimWhiteSpace) => Ok(Datum::Int(if bitmap_member.info.trim_white_space { 1 } else { 0 })),
             Some(BuiltInSymbol::CenterRegPoint) => Ok(Datum::Int(if bitmap_member.info.center_reg_point { 1 } else { 0 })),
+            Some(BuiltInSymbol::FileName) => Ok(Datum::String(bitmap_member.file_name.clone())),
             _ => Err(ScriptError::new(format!(
                 "Cannot get castMember property {} for bitmap",
                 prop

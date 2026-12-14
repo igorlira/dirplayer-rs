@@ -19,7 +19,7 @@ use crate::{
     },
     js_api::JsApi,
     player::{
-        DatumRef, DirPlayer, ScriptError, bitmap::bitmap::{Bitmap, resolve_color_ref}, cast_lib::CastMemberRef, cast_member::{BitmapMember, CastMember, CastMemberType, CastMemberTypeId, TextMember}, handlers::types::TypeUtils, reserve_player_mut, reserve_player_ref, sprite::ColorRef, symbols::{builtin::BuiltInSymbol, symbol::Symbol}
+        DatumRef, DirPlayer, ScriptError, bitmap::bitmap::{Bitmap, BuiltInPalette, PaletteRef, resolve_color_ref}, cast_lib::CastMemberRef, cast_member::{BitmapMember, CastMember, CastMemberType, CastMemberTypeId, TextMember}, handlers::types::TypeUtils, reserve_player_mut, reserve_player_ref, sprite::ColorRef, symbols::{builtin::BuiltInSymbol, symbol::Symbol}
     },
 };
 
@@ -1326,7 +1326,63 @@ impl CastMemberRefHandlers {
             CastMemberTypeId::Font => reserve_player_mut(|player| {
                 FontMemberHandlers::set_prop(player, member_ref, prop, value)
             }),
-            CastMemberTypeId::Bitmap => BitmapMemberHandlers::set_prop(member_ref, prop, value),
+            CastMemberTypeId::Bitmap => {
+                // `member.fileName = <path/url>` — linked bitmap (Director
+                // 11.5 Scripting Dictionary), same preload-then-set pattern
+                // as the Flash/Movie arms below: resolve against the
+                // completed net task and swap its decoded image into the
+                // member (mirrors importFileInto's bitmap path). An
+                // unpreloaded link only records the name — never error, so
+                // a loading handler assigning fileNames at 100% finishes
+                // (Downhill Madness' OnLoaded died here: "Cannot set
+                // castMember prop fileName for bitmap").
+                if prop.eq_ignore_ascii_case("filename") || prop.eq_ignore_ascii_case("pathname") {
+                    let url = value.string_value()?;
+                    return reserve_player_mut(|player| {
+                        if let Some(cm) = player.movie.cast_manager.find_member_by_ref_mut(member_ref) {
+                            if let CastMemberType::Bitmap(b) = &mut cm.member_type {
+                                b.file_name = url.clone();
+                            }
+                        }
+                        let bytes = player
+                            .net_manager
+                            .find_task_by_url(&url)
+                            .and_then(|id| player.net_manager.get_task_result(Some(id)))
+                            .and_then(|r| r.ok());
+                        if let Some(bytes) = bytes.filter(|b| !b.is_empty()) {
+                            if let Ok(img) = image::load_from_memory(&bytes) {
+                                let img = img.to_rgba8();
+                                let (w, h) = (img.width() as u16, img.height() as u16);
+                                if w > 0 && h > 0 {
+                                    let mut bitmap = Bitmap::new(
+                                        w, h, 32, 32, 8,
+                                        PaletteRef::BuiltIn(BuiltInPalette::SystemWin),
+                                    );
+                                    bitmap.data = img.into_raw();
+                                    let mut old_ref = None;
+                                    if let Some(cm) = player.movie.cast_manager.find_member_by_ref_mut(member_ref) {
+                                        if let CastMemberType::Bitmap(b) = &mut cm.member_type {
+                                            b.info.width = w;
+                                            b.info.height = h;
+                                            b.info.bit_depth = 32;
+                                            b.info.pitch = w.saturating_mul(4);
+                                            b.reg_point = ((w as i32 / 2) as i16, (h as i32 / 2) as i16);
+                                            old_ref = Some(b.image_ref);
+                                        }
+                                        cm.reg_point = (w as i32 / 2, h as i32 / 2);
+                                    }
+                                    if let Some(old_ref) = old_ref {
+                                        player.bitmap_manager.replace_bitmap(old_ref, bitmap);
+                                        JsApi::dispatch_cast_member_changed(member_ref.clone());
+                                    }
+                                }
+                            }
+                        }
+                        Ok(())
+                    });
+                }
+                BitmapMemberHandlers::set_prop(member_ref, prop, value)
+            }
             CastMemberTypeId::Sound => SoundMemberHandlers::set_prop(member_ref, prop, value),
             CastMemberTypeId::Palette => reserve_player_mut(|player| {
                 PaletteMemberHandlers::set_prop(player, member_ref, prop, value)

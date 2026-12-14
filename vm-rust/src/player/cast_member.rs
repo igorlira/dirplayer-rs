@@ -763,6 +763,9 @@ pub struct BitmapMember {
     pub script_id: u32,
     pub member_script_ref: Option<CastMemberRef>,
     pub info: BitmapInfo,
+    /// Linked file assigned via `member.fileName = <path/url>` (Director
+    /// 11.5 Scripting Dictionary: read/write). Empty until linked.
+    pub file_name: String,
 }
 
 #[derive(Clone, Debug)]
@@ -4578,6 +4581,7 @@ impl CastMember {
                             script_id: 0,
                             member_script_ref: None,
                             info,
+                            file_name: String::new(),
                         }),
                         color: ColorRef::PaletteIndex(255),
                         bg_color: bg,
@@ -6099,6 +6103,7 @@ impl CastMember {
                     script_id,
                     member_script_ref: behavior_script_ref,
                     info: bitmap_info.clone(),
+                    file_name: String::new(),
                 })
             }
             MemberType::Palette => {
@@ -6570,6 +6575,7 @@ impl CastMember {
                         script_id,
                         member_script_ref,
                         info,
+                        file_name: String::new(),
                     })
                 } else {
                     // No decodable RTE2 — fall back to a TextMember from RTE1
