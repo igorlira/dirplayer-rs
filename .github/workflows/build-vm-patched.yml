@@ -37,5 +37,5 @@ jobs:
         run: |
           repo="${{ github.repository }}"
           gh release view vm-patched-latest --repo "$repo" >/dev/null 2>&1 || \
-            gh release create vm-patched-latest --repo "$repo" --title "vm-patched-latest (rolling)" --notes "Rolling patched vm-rust package built from main on every push. Consumed by jocurile.us scripts/fetch-dirplayer.sh (DIRPLAYER_VM_TAG override)."
+            gh release create vm-patched-latest --repo "$repo" --title "vm-patched-latest (rolling)" --notes "Rolling patched vm-rust package built from main on every push."
           gh release upload vm-patched-latest vm-rust/pkg/vm_rust.js vm-rust/pkg/vm_rust_bg.wasm --clobber --repo "$repo"
