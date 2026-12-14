@@ -1147,13 +1147,6 @@ impl TextMemberHandlers {
                     Err(ScriptError::new("TextInfo not available for this member".to_string()))
                 }
             }
-            "scrolltop" => {
-                if let Some(ref info) = text_data.info {
-                    Ok(Datum::Int(info.scroll_top as i32))
-                } else {
-                    Err(ScriptError::new("TextInfo not available for this member".to_string()))
-                }
-            }
             "centerregpoint" => {
                 if let Some(ref info) = text_data.info {
                     Ok(datum_bool(info.center_reg_point))
@@ -3118,16 +3111,6 @@ impl TextMemberHandlers {
                     Ok(())
                 },
             ),
-            "scrolltop" => borrow_member_mut(
-                member_ref,
-                |_player| value.int_value(),
-                |cast_member, value| {
-                    let text_member = cast_member.member_type.as_text_mut().unwrap();
-                    if let Some(ref mut info) = text_member.info {
-                        info.scroll_top = value? as u32;
-                    }
-                    Ok(())
-                },
             ),
             "centerregpoint" => borrow_member_mut(
                 member_ref,

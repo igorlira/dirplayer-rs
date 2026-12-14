@@ -292,8 +292,8 @@ impl BitmapInfo {
         let mut reader = BinaryReader::from_u8(bytes);
         reader.set_endian(binary_reader::Endian::Big);
 
-        let mut width = 0u16;
-        let mut height = 0u16;
+        let mut width: u16;
+        let mut height: u16;
         let mut reg_x = 0i16;
         let mut reg_y = 0i16;
         let mut bit_depth = 1u8;

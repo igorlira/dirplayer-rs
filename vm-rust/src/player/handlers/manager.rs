@@ -1719,15 +1719,6 @@ impl BuiltInHandlerManager {
                     )),
                 }
             }
-            Some(BuiltInSymbol::GetPos) => reserve_player_mut(|player| {
-                let list = &args[0];
-                let args = &args[1..].to_vec();
-                match player.get_datum(list) {
-                    Datum::List(..) => ListDatumHandlers::find_pos(list, &args),
-                    Datum::PropList(..) => PropListDatumHandlers::get_pos(list, &args),
-                    _ => Err(ScriptError::new("Cannot getPos of non-list".to_string())),
-                }
-            }),
             Some(BuiltInSymbol::SetaProp) => {
                 let datum = &args[0];
                 let datum_type = reserve_player_ref(|player| player.get_datum(datum).type_enum());
@@ -1861,7 +1852,6 @@ impl BuiltInHandlerManager {
             }
             Some(BuiltInSymbol::Label) => Self::label(args),
             Some(BuiltInSymbol::Alert) => Self::alert(args),
-            Some(BuiltInSymbol::Objectp) => Self::object_p(args),
             Some(BuiltInSymbol::SoundBusy) => TypeHandlers::sound_busy(args),
             // `stopSound` (Director 11.5 Scripting Dictionary p.872) —
             // legacy command that stops the sound currently playing on
@@ -1885,16 +1875,6 @@ impl BuiltInHandlerManager {
             Some(BuiltInSymbol::DontPassEvent) => Self::dont_pass_event(args),
             Some(BuiltInSymbol::FrameReady) => Self::frame_ready(args),
             Some(BuiltInSymbol::Marker) => Self::marker(args),
-            Some(BuiltInSymbol::Play) => {
-                // play member("name") - play a sound on channel 1
-                if args.is_empty() {
-                    return Ok(DatumRef::Void);
-                }
-                reserve_player_mut(|player| {
-                    let channel_datum = player.alloc_datum(Datum::SoundChannel(1));
-                    SoundChannelDatumHandlers::call(player, &channel_datum, Symbol::builtin(BuiltInSymbol::Play), args)
-                })
-            }
             Some(BuiltInSymbol::SpriteBox) => {
                 // spriteBox(sprite, left, top, right, bottom)
                 if args.len() < 5 {
@@ -2478,7 +2458,7 @@ impl BuiltInHandlerManager {
                     }
                 })
             }
-            Some(BuiltInSymbol::LocVToLinePos | BuiltInSymbol::LinePosToLocV | BuiltInSymbol::LocToCharPos | BuiltInSymbol::CharPosToLoc)
+            Some(BuiltInSymbol::LocVToLinePos | BuiltInSymbol::LinePosToLocV | BuiltInSymbol::LocToCharPos)
                 if !args.is_empty() =>
             {
                 // Global form `locVToLinePos(member, loc)` etc. Director exposes

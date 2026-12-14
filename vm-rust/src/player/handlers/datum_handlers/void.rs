@@ -98,10 +98,6 @@ impl VoidDatumHandlers {
             "char" | "word" | "line" | "item" => {
                 Ok(player.alloc_datum(Datum::String("".to_owned())))
             }
-            "count" | "number" => {
-                // Director tolerates .count and .number on void, returning 0
-                Ok(player.alloc_datum(Datum::Int(0)))
-            }
             // Director returns VOID for ANY property read on a VOID value —
             // it never raises. Scripts rely on this: e.g. g349's
             // "horizontal-only background scroll bhv" reads

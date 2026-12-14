@@ -813,7 +813,7 @@ impl FontMemberHandlers {
 
             let mut token = String::new();
             let mut token_is_ws: Option<bool> = None;
-            let mut token_start_byte: usize = cur_byte_offset;
+            let mut _token_start_byte: usize = cur_byte_offset;
 
             let flush_token = |token_text: &mut String,
                                    is_ws: Option<bool>,
@@ -872,7 +872,7 @@ impl FontMemberHandlers {
                     cumulative_pos += 1;
                     current_line.start_text_pos = cumulative_pos;
                     cur_byte_offset += ch_byte_len;
-                    token_start_byte = cur_byte_offset;
+                    _token_start_byte = cur_byte_offset;
                     continue;
                 }
                 prev_was_cr = ch == '\r';
@@ -883,14 +883,14 @@ impl FontMemberHandlers {
                         &mut current_line,
                         &mut lines,
                         &seg_style,
-                        token_start_byte,
+                        _token_start_byte,
                     );
                     token_is_ws = None;
                     push_line(&mut current_line, &mut lines);
                     cumulative_pos += 1;
                     current_line.start_text_pos = cumulative_pos;
                     cur_byte_offset += ch_byte_len;
-                    token_start_byte = cur_byte_offset;
+                    _token_start_byte = cur_byte_offset;
                     continue;
                 }
                 if ch == '\t' {
@@ -900,7 +900,7 @@ impl FontMemberHandlers {
                         &mut current_line,
                         &mut lines,
                         &seg_style,
-                        token_start_byte,
+                        _token_start_byte,
                     );
                     token_is_ws = None;
                     // Count how many tabs we've seen so far on this line
@@ -923,7 +923,7 @@ impl FontMemberHandlers {
                     }
                     cumulative_pos += 1;
                     cur_byte_offset += ch_byte_len;
-                    token_start_byte = cur_byte_offset;
+                    _token_start_byte = cur_byte_offset;
                     continue;
                 }
 
@@ -935,9 +935,9 @@ impl FontMemberHandlers {
                         &mut current_line,
                         &mut lines,
                         &seg_style,
-                        token_start_byte,
+                        _token_start_byte,
                     );
-                    token_start_byte = cur_byte_offset;
+                    _token_start_byte = cur_byte_offset;
                 }
                 token_is_ws = Some(is_ws);
                 token.push(ch);
@@ -951,9 +951,9 @@ impl FontMemberHandlers {
                 &mut current_line,
                 &mut lines,
                 &seg_style,
-                token_start_byte,
+                _token_start_byte,
             );
-            token_start_byte = cur_byte_offset;
+            _token_start_byte = cur_byte_offset;
         }
 
         if !current_line.segments.is_empty() || lines.is_empty() {
@@ -2139,21 +2139,21 @@ impl FontMemberHandlers {
         let max_chars = (max_width / char_width).max(1) as usize;
 
         let words: Vec<&str> = text.split_whitespace().collect();
-        let mut current_line = String::new();
+        let mut _current_line = String::new();
 
         for word in words {
-            let word_with_space = if current_line.is_empty() {
+            let word_with_space = if _current_line.is_empty() {
                 word.to_string()
             } else {
                 format!(" {}", word)
             };
 
-            if current_line.len() + word_with_space.len() <= max_chars {
-                current_line.push_str(&word_with_space);
+            if _current_line.len() + word_with_space.len() <= max_chars {
+                _current_line.push_str(&word_with_space);
             } else {
-                if !current_line.is_empty() {
-                    lines.push(current_line);
-                    current_line = String::new();
+                if !_current_line.is_empty() {
+                    lines.push(_current_line);
+                    _current_line = String::new();
                 }
                 // Handle very long words
                 if word.len() > max_chars {
@@ -2162,15 +2162,15 @@ impl FontMemberHandlers {
                         lines.push(remaining[..max_chars].to_string());
                         remaining = &remaining[max_chars..];
                     }
-                    current_line = remaining.to_string();
+                    _current_line = remaining.to_string();
                 } else {
-                    current_line = word.to_string();
+                    _current_line = word.to_string();
                 }
             }
         }
 
-        if !current_line.is_empty() {
-            lines.push(current_line);
+        if !_current_line.is_empty() {
+            lines.push(_current_line);
         }
 
         if lines.is_empty() {
@@ -2276,7 +2276,6 @@ impl FontMemberHandlers {
                 // fallback: find closest palette index
                 0
             }
-            _ => 0, // fallback
         }
     }
 
