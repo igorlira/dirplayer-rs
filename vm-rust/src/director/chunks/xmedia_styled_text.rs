@@ -1816,6 +1816,7 @@ fn parse_section_8_par_infos(data: &[u8], doc_version: i32) -> Vec<ParInfo> {
 /// Font information from Section 9
 #[derive(Debug, Clone)]
 struct FontInfo {
+    #[allow(dead_code)]
     name: String,
     kerning: bool,
     anti_alias: bool,

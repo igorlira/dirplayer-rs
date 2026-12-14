@@ -531,6 +531,7 @@ impl FontManager {
     }
 
     /// Load a font from cast members
+    #[allow(dead_code)]
     fn load_font(&mut self, font_name: &str) -> Option<BitmapFont> {
         // TODO: Implement actual font loading from cast members
         // This is a placeholder that returns None

@@ -162,6 +162,7 @@ pub struct Score {
     pub render_channel_cache_generation: u64,
 }
 
+#[allow(dead_code)]
 fn get_sprite_rect(player: &DirPlayer, sprite_id: i16) -> IntRectTuple {
     let sprite = player.movie.score.get_sprite(sprite_id);
     let sprite = match sprite {

@@ -372,6 +372,7 @@ impl<'a> Pfr1HeaderParser<'a> {
     }
 
     /// Initialize transform flags from font matrix
+    #[allow(dead_code)]
     fn init_transform_flags(&mut self) {
         let saved_font_scale_x = self.font_scale_x;
         let saved_font_scale_y = self.font_scale_y;

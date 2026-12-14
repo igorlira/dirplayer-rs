@@ -568,12 +568,14 @@ fn ray_triangle_intersect(
 
 // ─── AABB BVH for accelerated ray casting ───
 
+#[allow(dead_code)]
 struct Aabb {
     min: [f32; 3],
     max: [f32; 3],
 }
 
 impl Aabb {
+    #[allow(dead_code)]
     fn new() -> Self {
         Self {
             min: [f32::MAX; 3],
@@ -627,12 +629,14 @@ impl Aabb {
     }
 }
 
+#[allow(dead_code)]
 enum BvhNode {
     Leaf { face_indices: Vec<usize> },
     Inner { bounds: Aabb, left: Box<BvhNode>, right: Box<BvhNode> },
 }
 
 /// Build a BVH from face centroids using top-down median split.
+#[allow(dead_code)]
 fn build_bvh(positions: &[[f32; 3]], faces: &[[u32; 3]], indices: &mut [usize]) -> BvhNode {
     const MAX_LEAF_SIZE: usize = 8;
 
@@ -673,6 +677,7 @@ fn build_bvh(positions: &[[f32; 3]], faces: &[[u32; 3]], indices: &mut [usize]) 
     }
 }
 
+#[allow(dead_code)]
 fn face_centroid(positions: &[[f32; 3]], face: &[u32; 3]) -> [f32; 3] {
     let i0 = face[0] as usize;
     let i1 = face[1] as usize;
@@ -688,6 +693,7 @@ fn face_centroid(positions: &[[f32; 3]], face: &[u32; 3]) -> [f32; 3] {
 }
 
 /// Raycast against a BVH tree, returning closest hit.
+#[allow(dead_code)]
 fn raycast_bvh(
     ray: &Ray,
     node: &BvhNode,

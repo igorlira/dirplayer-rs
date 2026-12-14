@@ -710,6 +710,7 @@ impl XmlDatumHandlers {
     }
 
     // Create a new XML document and return its ID
+    #[allow(dead_code)]
     fn create_xml_document(player: &mut DirPlayer, content: String) -> Result<u32, ScriptError> {
         let doc_id = player.next_xml_id;
         player.next_xml_id += 1;

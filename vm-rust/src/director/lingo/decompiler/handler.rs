@@ -49,6 +49,7 @@ struct StackEntry {
 /// Tracks what type of statement owns a block, for ancestor handling on block exit
 #[derive(Clone)]
 enum BlockContext {
+    #[allow(dead_code)]
     Root,
     IfBlock1(Rc<AstNode>),
     IfBlock2,
@@ -160,6 +161,7 @@ impl<'a> DecompilerState<'a> {
         }
     }
 
+    #[allow(dead_code)]
     fn push(&mut self, node: AstNode) {
         self.stack.push(StackEntry {
             node: Rc::new(node),

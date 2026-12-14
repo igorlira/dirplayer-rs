@@ -50,7 +50,7 @@ pub enum HttpMethod {
 impl NetTask {
     pub fn new<'b>(id: u32, url: &str, resolved_url: &Url) -> NetTask {
         return NetTask {
-            id: id.clone().to_owned(),
+            id,
             url: url.clone().to_owned(),
             resolved_url: resolved_url.clone().to_owned(),
             method: HttpMethod::Get,
@@ -98,7 +98,7 @@ pub async fn fetch_net_task(
     let request = match task.method {
         HttpMethod::Get => web_sys::Request::new_with_str(&url_string.as_str()).unwrap(),
         HttpMethod::Post => {
-            let mut opts = web_sys::RequestInit::new();
+            let opts = web_sys::RequestInit::new();
             opts.set_method("POST");
 
             if let Some(post_data) = &task.post_data {

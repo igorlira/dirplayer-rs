@@ -220,6 +220,7 @@ impl BrowserTestPlayer {
     }
 
     /// Sleep for the given number of milliseconds.
+    #[allow(dead_code)]
     async fn sleep_ms(ms: u32) {
         let promise = js_sys::Promise::new(&mut |resolve, _| {
             web_sys::window().unwrap()

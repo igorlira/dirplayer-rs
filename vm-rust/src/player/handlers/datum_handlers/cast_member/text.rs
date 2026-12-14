@@ -1875,6 +1875,7 @@ impl TextMemberHandlers {
                     #[derive(Clone, Copy)]
                     struct PerCharStyle {
                         bold: bool,
+                        #[allow(dead_code)]
                         italic: bool,
                         underline: bool,
                         color: (u8, u8, u8),
@@ -3594,6 +3595,7 @@ impl TextMemberHandlers {
             underline: bool,
             // Per-paragraph spacing in twips. These attach to the
             // paragraph the run is part of, not the run itself.
+            #[allow(dead_code)]
             sb: Option<i32>,
             sa: Option<i32>,
             sl: Option<i32>,
@@ -4211,6 +4213,7 @@ impl TextMemberHandlers {
     }
 
     /// Extract plain text from an RTF string by stripping control words and groups.
+    #[allow(dead_code)]
     fn extract_text_from_rtf(rtf: &str) -> String {
         let mut result = String::new();
         let mut depth = 0i32;

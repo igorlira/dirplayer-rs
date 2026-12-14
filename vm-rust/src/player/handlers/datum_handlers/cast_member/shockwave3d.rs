@@ -3265,7 +3265,7 @@ fn render_3d_to_rgba(
     canvas.set_width(width);
     canvas.set_height(height);
 
-    let mut context_attrs = web_sys::WebGlContextAttributes::new();
+    let context_attrs = web_sys::WebGlContextAttributes::new();
     context_attrs.set_alpha(true);
     context_attrs.set_depth(true);
     context_attrs.set_preserve_drawing_buffer(true); // needed for readPixels

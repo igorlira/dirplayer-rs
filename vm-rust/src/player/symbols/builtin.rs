@@ -956,7 +956,7 @@ define_builtin_symbols! {
     "DefaultAmbient" => DefaultAmbient,
     "TextMaterial" => TextMaterial,
     "DefaultShader" => DefaultShader,
-    "<world>" => _Angle_World,
+    "<world>" => AngleWorld,
     "ground" => Ground,
     "linearDashpot" => LinearDashpot,
     "angularDashpot" => AngularDashpot,

@@ -432,6 +432,7 @@ impl ScoreFrameChannelData {
         Self::read_with_size(reader, 36)
     }
 
+    #[allow(dead_code)]
     fn decode_scaled(value: u8, scale: u8) -> u8 {
         value / scale
     }
@@ -1589,6 +1590,7 @@ impl ScoreChunk {
     /// - Sprite info is at offset[N]
     /// - Behaviors are at offset[N+1]
     /// - Sprite name is at offset[N+2]
+    #[allow(dead_code)]
     fn parse_sprite_details(entries: &Vec<Vec<u8>>) -> std::collections::HashMap<u32, SpriteDetailInfo> {
         let mut details = std::collections::HashMap::new();
 

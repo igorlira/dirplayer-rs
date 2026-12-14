@@ -54,7 +54,8 @@ mod opt {
 }
 
 #[derive(Clone)]
-struct CurlInstance {
+pub struct CurlInstance {
+    #[allow(dead_code)]
     auto_detach: bool,
     url: String,
     method: String,

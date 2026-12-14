@@ -481,6 +481,7 @@ impl SoundChannelDatumHandlers {
         Ok(())
     }
 
+    #[allow(dead_code)]
     fn handle_playfile(
         player: &mut DirPlayer,
         datum: &DatumRef,
@@ -1513,6 +1514,7 @@ impl SoundChannel {
         Ok(wav)
     }
 
+    #[allow(dead_code)]
     fn load_director_sound_as_wav(
         &mut self,
         sound_member: &SoundMember,
@@ -1592,6 +1594,7 @@ impl SoundChannel {
     }
 
     /// Primary entry point for playing a sound member.
+    #[allow(deprecated)]
     pub fn play(&mut self, member_ref: DatumRef, loop_count: i32) -> Result<(), ScriptError> {
         // Store the member and loop count
         self.member = Some(member_ref.clone());
@@ -2696,6 +2699,7 @@ impl SoundChannel {
         self.start_next_segment();
     }
 
+    #[allow(deprecated)]
     pub fn stop(&mut self) {
         self.status = SoundStatus::Idle;
         self.elapsed_time = 0.0;
@@ -3162,6 +3166,7 @@ impl SoundChannel {
         Ok(pcm_samples)
     }
 
+    #[allow(deprecated)]
     pub fn load_director_audio_data(
         sound_bytes: &[u8],
         channels: u16,
@@ -3250,7 +3255,7 @@ impl SoundChannel {
         let blob_parts = js_sys::Array::new();
         blob_parts.push(&uint8_array);
 
-        let mut blob_options = web_sys::BlobPropertyBag::new();
+        let blob_options = web_sys::BlobPropertyBag::new();
         blob_options.set_type("audio/mpeg");
         let blob = Blob::new_with_u8_array_sequence_and_options(&blob_parts, &blob_options)?;
 
@@ -3824,6 +3829,7 @@ impl SoundChannel {
     }
 
     /// Stops the currently playing WebAudio source node.
+    #[allow(deprecated)]
     pub fn stop_playback_nodes(&mut self) {
         // Set status to Idle FIRST, before stopping the source
         // This prevents the onended callback from calling start_next_segment
@@ -4038,6 +4044,7 @@ impl SoundChannel {
         Ok(())
     }
 
+    #[allow(deprecated)]
     pub fn is_playback_finished(&self) -> bool {
         // Check if the source node exists and has finished playing
         if let Some(ref _source) = self.source_node {
@@ -4178,6 +4185,7 @@ impl SoundChannel {
         .await
     }
 
+    #[allow(deprecated)]
     pub fn stop_sound(&mut self) {
         if let Some(ref source) = self.source_node {
             let _ = source.stop_with_when(0.0);
@@ -4191,6 +4199,7 @@ impl SoundChannel {
         self.status = SoundStatus::Idle;
     }
 
+    #[allow(deprecated)]
     pub fn pause_sound(&mut self) {
         if let Some(ref source) = self.source_node {
             debug!("⏸️ Pausing current sound...");

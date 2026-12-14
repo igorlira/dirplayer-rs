@@ -760,6 +760,7 @@ pub fn sort_datums(
     Ok(sorted_list)
 }
 
+#[allow(dead_code)]
 fn datum_to_f64(datum: &Datum) -> Result<f64, ScriptError> {
     match datum {
         Datum::Int(i) => Ok(*i as f64),
