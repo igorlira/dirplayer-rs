@@ -19,7 +19,7 @@ use crate::{
     },
     js_api::JsApi,
     player::{
-        DatumRef, DirPlayer, ScriptError, bitmap::bitmap::{Bitmap, BuiltInPalette, PaletteRef, resolve_color_ref}, cast_lib::CastMemberRef, cast_member::{BitmapMember, CastMember, CastMemberType, CastMemberTypeId, TextMember}, handlers::types::TypeUtils, reserve_player_mut, reserve_player_ref, sprite::ColorRef, symbols::{builtin::BuiltInSymbol, symbol::Symbol}
+        DatumRef, DirPlayer, ScriptError, bitmap::bitmap::{Bitmap, resolve_color_ref}, cast_lib::CastMemberRef, cast_member::{BitmapMember, CastMember, CastMemberType, CastMemberTypeId, TextMember}, handlers::types::TypeUtils, reserve_player_mut, reserve_player_ref, sprite::ColorRef, symbols::{builtin::BuiltInSymbol, symbol::Symbol}
     },
 };
 
@@ -34,6 +34,19 @@ fn is_3d_member(datum: &DatumRef) -> Result<bool, ScriptError> {
         Ok(player.movie.cast_manager.find_member_by_ref(&r)
             .map_or(false, |m| m.member_type.as_shockwave3d().is_some()))
     })
+}
+
+/// Bytes of an already-completed preload task for `url` — the
+/// `preloadNetThing(url)` → `member.fileName = url` pattern the Flash,
+/// Movie and Bitmap fileName setters all resolve through. `None` when
+/// the URL was never preloaded (or its task failed / came back empty).
+pub(crate) fn preloaded_task_bytes(player: &DirPlayer, url: &str) -> Option<Vec<u8>> {
+    let id = player.net_manager.find_task_by_url(url)?;
+    player
+        .net_manager
+        .get_task_result(Some(id))?
+        .ok()
+        .filter(|b| !b.is_empty())
 }
 
 fn is_havok_member(datum: &DatumRef) -> Result<bool, ScriptError> {
@@ -866,523 +879,7 @@ impl CastMemberRefHandlers {
             ));
         }
         match &member_type {
-            CastMemberTypeId::Bitmap => {
-                BitmapMemberHandlers::get_prop(player, cast_member_ref, prop)
-            }
-            CastMemberTypeId::Field => FieldMemberHandlers::get_prop(player, cast_member_ref, prop_str),
-            CastMemberTypeId::Text => {
-                TextMemberHandlers::get_prop(player, cast_member_ref, prop_str)
-                    .or_else(|_| {
-                        // Forward to 3D handler if text member has embedded 3D world
-                        if player.movie.cast_manager.find_member_by_ref(cast_member_ref)
-                            .and_then(|m| m.member_type.as_shockwave3d()).is_some()
-                        {
-                            Shockwave3dMemberHandlers::get_prop(player, cast_member_ref, prop)
-                        } else {
-                            Err(ScriptError::new(format!(
-                                "Cannot get castMember property {} for text", prop_str
-                            )))
-                        }
-                    })
-            },
-            CastMemberTypeId::Button => ButtonMemberHandlers::get_prop(player, cast_member_ref, prop),
-            CastMemberTypeId::FilmLoop => {
-                FilmLoopMemberHandlers::get_prop(player, cast_member_ref, prop_str)
-            }
-            CastMemberTypeId::Sound => SoundMemberHandlers::get_prop(player, cast_member_ref, prop),
-            CastMemberTypeId::Font => FontMemberHandlers::get_prop(player, cast_member_ref, prop),
-            CastMemberTypeId::Palette => PaletteMemberHandlers::get_prop(player, cast_member_ref, prop),
-            CastMemberTypeId::Shockwave3d => Shockwave3dMemberHandlers::get_prop(player, cast_member_ref, prop),
-            CastMemberTypeId::HavokPhysics => HavokPhysicsMemberHandlers::get_prop(player, cast_member_ref, prop_str),
-            CastMemberTypeId::PhysXPhysics => PhysXPhysicsMemberHandlers::get_prop(player, cast_member_ref, prop),
-            CastMemberTypeId::Script => {
-                let cast_member = player.movie.cast_manager.find_member_by_ref(cast_member_ref)
-                    .ok_or_else(|| ScriptError::new("Cast member not found".to_string()))?;
-                let script_data = match &cast_member.member_type {
-                    CastMemberType::Script(s) => s,
-                    _ => return Err(ScriptError::new("Cast member is not a script".to_string())),
-                };
-                match prop.into_builtin() {
-                    Some(BuiltInSymbol::Text) => Ok(Datum::String("".to_string())),
-                    Some(BuiltInSymbol::Script) => Ok(Datum::ScriptRef(cast_member_ref.clone())),
-                    Some(BuiltInSymbol::ScriptText) => Ok(Datum::String("".to_string())),
-                    Some(BuiltInSymbol::ScriptType) => {
-                        let symbol = match script_data.script_type {
-                            ScriptType::Movie => "movie",
-                            ScriptType::Parent => "parent",
-                            ScriptType::Score => "score",
-                            ScriptType::Member => "member",
-                            _ => "unknown",
-                        };
-                        Ok(Datum::Symbol(Symbol::from_str(symbol)))
-                    }
-                    Some(BuiltInSymbol::Ilk) => Ok(Datum::Symbol(Symbol::from_str("script"))),
-                    _ => Err(ScriptError::new(format!("Script members don't support property {}", prop))),
-                }
-            }
-            CastMemberTypeId::Shape => {
-                let cast_member = player.movie.cast_manager.find_member_by_ref(cast_member_ref)
-                    .ok_or_else(|| ScriptError::new("Cast member not found".to_string()))?;
-
-                if let CastMemberType::Shape(shape_member) = &cast_member.member_type {
-                    let info = &shape_member.shape_info;
-                    match prop.into_builtin() {
-                        Some(BuiltInSymbol::Rect) => {
-                            let width = info.width() as f64;
-                            let height = info.height() as f64;
-                            Ok(Datum::Rect([0.0, 0.0, width, height], 0))
-                        }
-                        Some(BuiltInSymbol::Width) => Ok(Datum::Int(info.width() as i32)),
-                        Some(BuiltInSymbol::Height) => Ok(Datum::Int(info.height() as i32)),
-                        Some(BuiltInSymbol::ShapeType) => {
-                            let symbol = match info.shape_type {
-                                ShapeType::Rect => "rect",
-                                ShapeType::OvalRect => "roundRect",
-                                ShapeType::Oval => "oval",
-                                ShapeType::Line => "line",
-                                ShapeType::Unknown => "rect",
-                            };
-                            Ok(Datum::Symbol(Symbol::from_str(symbol)))
-                        }
-                        Some(BuiltInSymbol::Filled) => Ok(datum_bool(info.fill_type != 0)),
-                        // Director stores line thickness 1-based: 1 = no
-                        // border ("hairline" / invisible), 2 = 1px, 3 = 2px,
-                        // …, 6 = 5px (max). The Lingo `lineSize of member`
-                        // getter returns the 0-based form (file value − 1),
-                        // so file=1 → Lingo=0 (matches Director on a
-                        // sprite-4 shape with no border).
-                        Some(BuiltInSymbol::LineSize) => {
-                            let raw = info.line_thickness as i32;
-                            Ok(Datum::Int((raw - 1).max(0)))
-                        }
-                        Some(BuiltInSymbol::Pattern) => Ok(Datum::Int(info.pattern as i32)),
-                        Some(BuiltInSymbol::ForeColor) => Ok(Datum::Int(info.fore_color as i32)),
-                        Some(BuiltInSymbol::BackColor) => Ok(Datum::Int(info.back_color as i32)),
-                        Some(BuiltInSymbol::Image) => {
-                            // Director rasterizes shape members on demand for
-                            // `the image of member`. Snapshot the small
-                            // ShapeInfo so we can release the cast_manager
-                            // borrow before mutating bitmap_manager below.
-                            let info_owned = info.clone();
-                            let width = info_owned.width().max(1) as u16;
-                            let height = info_owned.height().max(1) as u16;
-                            let palettes_rc = player.movie.cast_manager.palettes();
-                            let palettes: &_ = &*palettes_rc;
-                            let frame_palette = player
-                                .movie
-                                .score
-                                .get_frame_palette(player.movie.current_frame);
-                            let fg_rgb = resolve_color_ref(
-                                palettes,
-                                &ColorRef::PaletteIndex(info_owned.fore_color),
-                                &frame_palette,
-                                8,
-                            );
-                            let bg_rgb = resolve_color_ref(
-                                palettes,
-                                &ColorRef::PaletteIndex(info_owned.back_color),
-                                &frame_palette,
-                                8,
-                            );
-
-                            let mut bitmap =
-                                Bitmap::new(width, height, 32, 32, 8, frame_palette.clone());
-                            let w = width as i32;
-                            let h = height as i32;
-                            bitmap.fill_rect(0, 0, w, h, bg_rgb, palettes, 1.0);
-
-                            let filled = info_owned.fill_type != 0;
-                            // Same 1-based thickness convention as the on-stage
-                            // renderer: filled shapes draw their outline at the
-                            // raw thickness; outlined shapes subtract 1 so 1 ==
-                            // hairline/invisible.
-                            let thickness = if filled {
-                                info_owned.line_thickness as i32
-                            } else {
-                                (info_owned.line_thickness as i32) - 1
-                            };
-
-                            match info_owned.shape_type {
-                                ShapeType::Rect => {
-                                    if filled {
-                                        bitmap.fill_rect(0, 0, w, h, fg_rgb, palettes, 1.0);
-                                    }
-                                    if thickness > 0 {
-                                        for t in 0..thickness {
-                                            bitmap.stroke_rect(
-                                                t,
-                                                t,
-                                                w - t,
-                                                h - t,
-                                                fg_rgb,
-                                                palettes,
-                                                1.0,
-                                            );
-                                        }
-                                    }
-                                }
-                                ShapeType::OvalRect => {
-                                    let radius = 12;
-                                    if filled {
-                                        bitmap.fill_round_rect(
-                                            0, 0, w, h, radius, fg_rgb, palettes, 1.0,
-                                        );
-                                    }
-                                    if thickness > 0 {
-                                        bitmap.stroke_round_rect(
-                                            0, 0, w, h, radius, fg_rgb, palettes, 1.0, thickness,
-                                        );
-                                    }
-                                }
-                                ShapeType::Oval => {
-                                    if filled {
-                                        bitmap.fill_ellipse(0, 0, w, h, fg_rgb, palettes, 1.0);
-                                    }
-                                    if thickness > 0 {
-                                        bitmap.stroke_ellipse(
-                                            0, 0, w, h, fg_rgb, palettes, 1.0, thickness,
-                                        );
-                                    }
-                                }
-                                ShapeType::Line => {
-                                    let t = (info_owned.line_thickness as i32).max(1);
-                                    if info_owned.line_direction == 6 {
-                                        bitmap.draw_line_thick(
-                                            0,
-                                            h - 1,
-                                            w - 1,
-                                            0,
-                                            fg_rgb,
-                                            palettes,
-                                            1.0,
-                                            t,
-                                        );
-                                    } else {
-                                        bitmap.draw_line_thick(
-                                            0,
-                                            0,
-                                            w - 1,
-                                            h - 1,
-                                            fg_rgb,
-                                            palettes,
-                                            1.0,
-                                            t,
-                                        );
-                                    }
-                                }
-                                ShapeType::Unknown => {
-                                    bitmap.fill_rect(0, 0, w, h, fg_rgb, palettes, 1.0);
-                                }
-                            }
-
-                            let bitmap_ref =
-                                player.bitmap_manager.add_ephemeral_bitmap(bitmap);
-                            Ok(Datum::BitmapRef(bitmap_ref))
-                        }
-                        _ => Err(ScriptError::new(format!(
-                            "Shape members don't support property {}", prop
-                        ))),
-                    }
-                } else {
-                    Err(ScriptError::new("Expected shape member".to_string()))
-                }
-            }
-            CastMemberTypeId::VectorShape => {
-                return VectorShapeMemberHandlers::get_prop(player, cast_member_ref, prop);
-            }
-            CastMemberTypeId::Flash => {
-                let cast_member = player.movie.cast_manager.find_member_by_ref(cast_member_ref)
-                    .ok_or_else(|| ScriptError::new("Cast member not found".to_string()))?;
-                if let CastMemberType::Flash(flash) = &cast_member.member_type {
-                    let (l, t, r, b) = flash.effective_rect();
-                    match prop.into_builtin() {
-                        Some(BuiltInSymbol::Width) => Ok(Datum::Int((r - l) as i32)),
-                        Some(BuiltInSymbol::Height) => Ok(Datum::Int((b - t) as i32)),
-                        Some(BuiltInSymbol::Rect) => Ok(Datum::Rect([l as f64, t as f64, r as f64, b as f64], 0)),
-                        Some(BuiltInSymbol::RegPoint) => {
-                            let rp = flash.reg_point;
-                            Ok(Datum::Point([rp.0 as f64, rp.1 as f64], 0))
-                        }
-                        // Flash cast-member frameCount (spec :60880, read-only):
-                        // the SWF root timeline's total frame count. Parse it
-                        // from the SWF header bytes — authoritative and correct
-                        // even while the Ruffle instance is still (re)loading
-                        // (asking Ruffle returns 0 during that window, which
-                        // makes bogey_nights' #hiding `sprite.frame =
-                        // member.frameCount` pin the SWF root at frame 0 and
-                        // stall the grab state machine into a stuck #retreat).
-                        Some(BuiltInSymbol::FrameCount) => Ok(Datum::Int(
-                            crate::player::cast_member::CastMember::parse_swf_frame_count(&flash.data)
-                                .map(|n| n as i32)
-                                .unwrap_or(0),
-                        )),
-                        // `member.size` — "size in memory, in bytes, of a cast
-                        // member. Read-only" (Director 11.5 Scripting Dictionary).
-                        // For a Flash member this is its SWF byte count. Neopets'
-                        // DGS `showPreLoader` gates on `member(x).size < 1000` to
-                        // detect a missing/empty preloader after linking it via
-                        // `x.fileName = <url>`, so this must reflect the bytes the
-                        // fileName setter loaded from the preload cache.
-                        Some(BuiltInSymbol::Size) => Ok(Datum::Int(flash.data.len() as i32)),
-                        _ => Ok(Datum::Void),
-                    }
-                } else {
-                    Ok(Datum::Void)
-                }
-            }
-            CastMemberTypeId::Movie => {
-                // Linked Movie member props (Director 11.5 Scripting Dictionary).
-                let cast_member = player.movie.cast_manager.find_member_by_ref(cast_member_ref)
-                    .ok_or_else(|| ScriptError::new("Cast member not found".to_string()))?;
-                if let CastMemberType::Movie(mv) = &cast_member.member_type {
-                    match prop.as_lower_str() {
-                        "filename" | "pathname" => Ok(Datum::String(mv.file_name.clone())),
-                        "scriptsenabled" => Ok(Datum::Int(mv.scripts_enabled as i32)),
-                        "crop" => Ok(Datum::Int(mv.crop as i32)),
-                        "center" => Ok(Datum::Int(mv.center as i32)),
-                        "sound" => Ok(Datum::Int(mv.sound as i32)),
-                        "loop" => Ok(Datum::Int(mv.loops as i32)),
-                        "width" => Ok(Datum::Int(mv.width as i32)),
-                        "height" => Ok(Datum::Int(mv.height as i32)),
-                        "rect" => Ok(Datum::Rect(
-                            [0.0, 0.0, mv.width as f64, mv.height as f64],
-                            0,
-                        )),
-                        "linked" => Ok(Datum::Int(1)),
-                        "regpoint" => Ok(Datum::Point(
-                            [mv.reg_point.0 as f64, mv.reg_point.1 as f64],
-                            0,
-                        )),
-                        _ => Ok(Datum::Void),
-                    }
-                } else {
-                    Ok(Datum::Void)
-                }
-            }
-            _ => {
-                // SWA/streaming media properties — return sensible defaults
-                match prop.into_builtin() {
-                    Some(BuiltInSymbol::SoundChannel) => Ok(Datum::Int(0)),
-                    Some(BuiltInSymbol::PreloadTime) => Ok(Datum::Int(0)),
-                    Some(BuiltInSymbol::Volume) => Ok(Datum::Int(0)),
-                    Some(BuiltInSymbol::Url) => Ok(Datum::String(String::new())),
-                    Some(BuiltInSymbol::State) => Ok(Datum::Int(0)),
-                    Some(BuiltInSymbol::CurrentTime) => Ok(Datum::Int(0)),
-                    Some(BuiltInSymbol::Duration) => Ok(Datum::Int(0)),
-                    Some(BuiltInSymbol::PercentPlayed) => Ok(Datum::Int(0)),
-                    Some(BuiltInSymbol::PercentStreamed) => Ok(Datum::Int(0)),
-                    Some(BuiltInSymbol::Loop) => Ok(Datum::Int(0)),
-                    Some(BuiltInSymbol::PausedAtStart) => Ok(Datum::Int(0)),
-                    // Mixer Xtra status (chapter 15:8702). Real Director
-                    // returns #playing / #stopped / #paused / #error; our
-                    // mixer stub never plays anything, so #stopped is the
-                    // honest default. Scripts compare against #playing to
-                    // gate audio-driven branches — those branches stay off.
-                    Some(BuiltInSymbol::Status) => Ok(Datum::Symbol(Symbol::from_str("stopped"))),
-                    Some(BuiltInSymbol::NumBuffersToPreload | BuiltInSymbol::PlaybackQuality | BuiltInSymbol::AudioContextLatency) => Ok(Datum::Int(0)),
-                    // `cdpCheckMode` is Get/Set with a documented default of
-                    // `useSwPolicy` (see the setter). Answer the stored value,
-                    // or that default when the movie never set one.
-                    _ if prop.eq_ignore_ascii_case("cdpCheckMode") => {
-                        let mode = reserve_player_ref(|player| {
-                            Ok::<_, ScriptError>(
-                                player
-                                    .cdp_check_modes
-                                    .get(cast_member_ref)
-                                    .cloned()
-                                    .unwrap_or_else(|| "useSwPolicy".to_string()),
-                            )
-                        })?;
-                        Ok(Datum::Symbol(Symbol::from_str(&mode)))
-                    }
-                    _ => Err(ScriptError::new(format!(
-                        "Cannot get castMember prop {} for member of type {:?}",
-                        prop, member_type
-                    ))),
-                }
-            }
-        }
-    }
-
-    fn set_member_type_prop(
-        member_ref: &CastMemberRef,
-        prop: Symbol,
-        value: Datum,
-    ) -> Result<(), ScriptError> {
-        let member_type = reserve_player_ref(|player| {
-            let cast_member = player.movie.cast_manager.find_member_by_ref(member_ref);
-            match cast_member {
-                Some(cast_member) => Ok(Some(cast_member.member_type.member_type_id())),
-                None => {
-                    // Silently ignore setting props on erased members (Director
-                    // does the same). debug!, not console::warn_1 — the latter
-                    // always prints to the browser console and floods it (with
-                    // retained entries) for movies that poke a null member each
-                    // frame.
-                    debug!(
-                        "Ignoring set prop {} on erased member {} of castLib {}",
-                        prop, member_ref.cast_member, member_ref.cast_lib
-                    );
-                    Ok(None)
-                }
-            }
-        })?;
-
-        let member_type = match member_type {
-            Some(t) => t,
-            None => return Ok(()), // Member was erased, silently ignore
-        };
-
-        let prop_str = prop.as_str();
-        // `the scriptText of member` is settable on ANY member type. We don't
-        // compile Lingo, but movies (freeT) use it as scratch storage, so
-        // round-trip the string keyed by member ref (read back by the getter).
-        if prop.eq_ignore_ascii_case("scriptText") {
-            return reserve_player_mut(|player| {
-                player
-                    .script_text_overrides
-                    .insert(member_ref.clone(), value.string_value()?);
-                Ok(())
-            });
-        }
-
-        if prop == BuiltInSymbol::RegPoint {
-            return reserve_player_mut(|player| {
-                let (vals, _flags) = value.to_point_inline()?;
-                let x = vals[0] as i32;
-                let y = vals[1] as i32;
-                let member = player.movie.cast_manager.find_mut_member_by_ref(member_ref)
-                    .ok_or_else(|| ScriptError::new("Cast member not found".to_string()))?;
-                member.reg_point = (x, y);
-                // Explicitly setting regPoint turns off centerRegPoint — the
-                // user is saying "no, use THIS point, not the auto-center".
-                // Without this, the renderer's center-reg-point branch in
-                // get_concrete_sprite_rect overrides the explicit value with
-                // bitmap-center, which broke spineworld_dcr's pDropList box:
-                // the script does `pMember.image = timg; pMember.regPoint =
-                // point(0, 0)`, but the image setter auto-centers AND leaves
-                // centerRegPoint enabled, so the dropdown rendered with its
-                // top-left shifted by (-bitmap_w/2, -bitmap_h/2) and the box
-                // ended up at top-left of the stage instead of (280, 216).
-                if let CastMemberType::Bitmap(ref mut bm) = member.member_type {
-                    bm.reg_point = (x as i16, y as i16);
-                    bm.info.center_reg_point = false;
-                }
-                Ok(())
-            });
-        }
-
-        // Handle Script-specific props before the main match so unrecognized
-        // props fall through to the wildcard arm (e.g. implicit bitmap conversion).
-        if member_type == CastMemberTypeId::Script {
-            match prop.into_builtin() {
-                Some(BuiltInSymbol::ScriptText) => return Ok(()), // No-op: no lingo compiler
-                Some(BuiltInSymbol::ScriptType) => {
-                    let type_str = value.string_value()?;
-                    let script_type = match type_str.to_lowercase().as_str() {
-                        "movie" => ScriptType::Movie,
-                        "parent" => ScriptType::Parent,
-                        "score" => ScriptType::Score,
-                        "member" => ScriptType::Member,
-                        _ => return Err(ScriptError::new(format!("Unknown scriptType: {}", type_str))),
-                    };
-                    return borrow_member_mut(
-                        member_ref,
-                        |_| {},
-                        |cast_member, _| {
-                            if let CastMemberType::Script(ref mut s) = cast_member.member_type {
-                                s.script_type = script_type;
-                            }
-                            Ok(())
-                        },
-                    );
-                }
-                _ => {} // Fall through to main match
-            }
-        }
-
-        match member_type {
-            CastMemberTypeId::Field => FieldMemberHandlers::set_prop(member_ref, prop_str, value),
-            CastMemberTypeId::Text => {
-                let text_result = TextMemberHandlers::set_prop(member_ref, prop_str, value.clone());
-                if text_result.is_err() {
-                    // Forward to 3D handler if text member has embedded 3D world
-                    let has_w3d = reserve_player_ref(|player| {
-                        player.movie.cast_manager.find_member_by_ref(member_ref)
-                            .and_then(|m| m.member_type.as_shockwave3d()).is_some()
-                    });
-                    if has_w3d {
-                        reserve_player_mut(|player| {
-                            Shockwave3dMemberHandlers::set_prop(player, member_ref, prop_str, &value)
-                        })
-                    } else {
-                        text_result
-                    }
-                } else {
-                    text_result
-                }
-            },
-            CastMemberTypeId::Button => ButtonMemberHandlers::set_prop(member_ref, prop, value),
-            CastMemberTypeId::Font => reserve_player_mut(|player| {
-                FontMemberHandlers::set_prop(player, member_ref, prop, value)
-            }),
-            CastMemberTypeId::Bitmap => {
-                // `member.fileName = <path/url>` — linked bitmap (Director
-                // 11.5 Scripting Dictionary), same preload-then-set pattern
-                // as the Flash/Movie arms below: resolve against the
-                // completed net task and swap its decoded image into the
-                // member (mirrors importFileInto's bitmap path). An
-                // unpreloaded link only records the name — never error, so
-                // a loading handler assigning fileNames at 100% finishes
-                // (Downhill Madness' OnLoaded died here: "Cannot set
-                // castMember prop fileName for bitmap").
-                if prop.eq_ignore_ascii_case("filename") || prop.eq_ignore_ascii_case("pathname") {
-                    let url = value.string_value()?;
-                    return reserve_player_mut(|player| {
-                        if let Some(cm) = player.movie.cast_manager.find_member_by_ref_mut(member_ref) {
-                            if let CastMemberType::Bitmap(b) = &mut cm.member_type {
-                                b.file_name = url.clone();
-                            }
-                        }
-                        let bytes = player
-                            .net_manager
-                            .find_task_by_url(&url)
-                            .and_then(|id| player.net_manager.get_task_result(Some(id)))
-                            .and_then(|r| r.ok());
-                        if let Some(bytes) = bytes.filter(|b| !b.is_empty()) {
-                            if let Ok(img) = image::load_from_memory(&bytes) {
-                                let img = img.to_rgba8();
-                                let (w, h) = (img.width() as u16, img.height() as u16);
-                                if w > 0 && h > 0 {
-                                    let mut bitmap = Bitmap::new(
-                                        w, h, 32, 32, 8,
-                                        PaletteRef::BuiltIn(BuiltInPalette::SystemWin),
-                                    );
-                                    bitmap.data = img.into_raw();
-                                    let mut old_ref = None;
-                                    if let Some(cm) = player.movie.cast_manager.find_member_by_ref_mut(member_ref) {
-                                        if let CastMemberType::Bitmap(b) = &mut cm.member_type {
-                                            b.info.width = w;
-                                            b.info.height = h;
-                                            b.info.bit_depth = 32;
-                                            b.info.pitch = w.saturating_mul(4);
-                                            b.reg_point = ((w as i32 / 2) as i16, (h as i32 / 2) as i16);
-                                            old_ref = Some(b.image_ref);
-                                        }
-                                        cm.reg_point = (w as i32 / 2, h as i32 / 2);
-                                    }
-                                    if let Some(old_ref) = old_ref {
-                                        player.bitmap_manager.replace_bitmap(old_ref, bitmap);
-                                        JsApi::dispatch_cast_member_changed(member_ref.clone());
-                                    }
-                                }
-                            }
-                        }
-                        Ok(())
-                    });
-                }
-                BitmapMemberHandlers::set_prop(member_ref, prop, value)
-            }
+            CastMemberTypeId::Bitmap => BitmapMemberHandlers::set_prop(member_ref, prop, value),
             CastMemberTypeId::Sound => SoundMemberHandlers::set_prop(member_ref, prop, value),
             CastMemberTypeId::Palette => reserve_player_mut(|player| {
                 PaletteMemberHandlers::set_prop(player, member_ref, prop, value)
@@ -1406,20 +903,13 @@ impl CastMemberRefHandlers {
                 if prop.eq_ignore_ascii_case("filename") || prop.eq_ignore_ascii_case("pathname") {
                     let url = value.string_value()?;
                     return reserve_player_mut(|player| {
-                        let bytes = player
-                            .net_manager
-                            .find_task_by_url(&url)
-                            .and_then(|id| player.net_manager.get_task_result(Some(id)))
-                            .and_then(|r| r.ok());
-                        if let Some(bytes) = bytes {
-                            if !bytes.is_empty() {
-                                if let Some(cm) =
-                                    player.movie.cast_manager.find_member_by_ref_mut(member_ref)
-                                {
-                                    if let CastMemberType::Flash(flash) = &mut cm.member_type {
-                                        flash.data = bytes;
-                                        flash.flash_info = None;
-                                    }
+                        if let Some(bytes) = preloaded_task_bytes(player, &url) {
+                            if let Some(cm) =
+                                player.movie.cast_manager.find_member_by_ref_mut(member_ref)
+                            {
+                                if let CastMemberType::Flash(flash) = &mut cm.member_type {
+                                    flash.data = bytes;
+                                    flash.flash_info = None;
                                 }
                             }
                         }
@@ -1442,17 +932,11 @@ impl CastMemberRefHandlers {
                     let url = value.string_value()?;
                     return reserve_player_mut(|player| {
                         let captured: Option<(std::rc::Rc<Vec<u8>>, String)> =
-                            player.net_manager.find_task_by_url(&url).and_then(|id| {
-                                let bytes = player
-                                    .net_manager
-                                    .get_task_result(Some(id))
-                                    .and_then(|r| r.ok())?;
-                                if bytes.is_empty() {
-                                    return None;
-                                }
+                            preloaded_task_bytes(player, &url).and_then(|bytes| {
                                 let base_url = player
                                     .net_manager
-                                    .get_task(id)
+                                    .find_task_by_url(&url)
+                                    .and_then(|id| player.net_manager.get_task(id))
                                     .map(|task| crate::utils::get_base_url(&task.resolved_url).to_string())
                                     .unwrap_or_default();
                                 Some((std::rc::Rc::new(bytes), base_url))

@@ -936,34 +936,19 @@ impl BuiltInHandlerManager {
             }
         };
 
-        // Phase 3 — decode to RGBA8. `image::load_from_memory` sniffs
-        // PNG/JPG/GIF/BMP/TIFF/WebP/etc. by header magic.
-        let img = match image::load_from_memory(&bytes) {
-            Ok(img) => img.to_rgba8(),
-            Err(e) => {
-                let head: Vec<String> = bytes.iter().take(8).map(|b| format!("{:02X}", b)).collect();
-                warn!(
-                    "importFileInto: decode failed for '{}' ({} bytes, head=[{}]): {}",
-                    file_or_url, bytes.len(), head.join(" "), e
-                );
-                return reserve_player_mut(|player| Ok(player.alloc_datum(Datum::Int(-120))));
-            }
-        };
-        let (w, h) = (img.width() as u16, img.height() as u16);
-        if w == 0 || h == 0 {
+        // Phase 3 — decode to a 32-bit RGBA Bitmap (shared with the bitmap
+        // fileName setter). The decode path doesn't preserve original
+        // depth, which matches what `newMember(#bitmap)` initializes to.
+        let Some((mut bitmap, w, h)) =
+            crate::player::handlers::datum_handlers::cast_member::bitmap::BitmapMemberHandlers::decode_image_bitmap(&bytes)
+        else {
+            let head: Vec<String> = bytes.iter().take(8).map(|b| format!("{:02X}", b)).collect();
+            warn!(
+                "importFileInto: decode failed for '{}' ({} bytes, head=[{}])",
+                file_or_url, bytes.len(), head.join(" ")
+            );
             return reserve_player_mut(|player| Ok(player.alloc_datum(Datum::Int(-120))));
-        }
-        let rgba = img.into_raw();
-
-        // Phase 4 — build the Bitmap and swap it in. We always produce
-        // 32-bit RGBA (the decode path doesn't preserve original depth),
-        // which matches what `newMember(#bitmap)` initializes to.
-        let mut bitmap = Bitmap::new(
-            w, h,
-            32, 32, 8,
-            PaletteRef::BuiltIn(BuiltInPalette::SystemWin),
-        );
-        bitmap.data = rgba;
+        };
         bitmap.trim_white_space = trim_white_space;
 
         debug!(
