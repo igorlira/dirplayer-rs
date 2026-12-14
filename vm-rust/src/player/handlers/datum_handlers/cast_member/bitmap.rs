@@ -466,6 +466,9 @@ mod tests {
     ];
 
     fn setup_bitmap_member(player: &mut DirPlayer) -> CastMemberRef {
+        player
+            .net_manager
+            .set_base_path(url::Url::parse("http://example.com/games/").unwrap());
         if player.movie.cast_manager.casts.is_empty() {
             player.movie.cast_manager.casts.push(CastLib {
                 name: String::new(),
