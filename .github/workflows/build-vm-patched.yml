@@ -2,8 +2,11 @@ name: Build patched vm-rust package
 
 on:
   push:
-    branches: [fix/bitmap-filename-prop]
+    branches: [fix/bitmap-filename-prop, main]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -27,3 +30,12 @@ jobs:
             vm-rust/pkg/vm_rust.js
             vm-rust/pkg/vm_rust_bg.wasm
           if-no-files-found: error
+      - name: Publish rolling vm-patched-latest release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          repo="${{ github.repository }}"
+          gh release view vm-patched-latest --repo "$repo" >/dev/null 2>&1 || \
+            gh release create vm-patched-latest --repo "$repo" --title "vm-patched-latest (rolling)" --notes "Rolling patched vm-rust package built from main on every push. Consumed by jocurile.us scripts/fetch-dirplayer.sh (DIRPLAYER_VM_TAG override)."
+          gh release upload vm-patched-latest vm-rust/pkg/vm_rust.js vm-rust/pkg/vm_rust_bg.wasm --clobber --repo "$repo"
