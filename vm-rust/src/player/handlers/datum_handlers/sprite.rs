@@ -255,6 +255,20 @@ impl SpriteDatumHandlers {
         FLASH_TELL_TARGETS.with(|m| m.borrow().get(&sprite_num).cloned())
     }
 
+    /// Clears every sprite's tellTarget clip. Called on movie reset (gotoNetMovie /
+    /// full reset) so a stale target cannot redirect commands into the new SWF.
+    pub fn clear_flash_tell_targets() {
+        FLASH_TELL_TARGETS.with(|m| m.borrow_mut().clear());
+    }
+
+    /// Clears one sprite's tellTarget clip. Called when a channel's Flash member
+    /// is replaced, so the new SWF starts with no target.
+    pub fn clear_flash_tell_target(sprite_num: i32) {
+        FLASH_TELL_TARGETS.with(|m| {
+            m.borrow_mut().remove(&sprite_num);
+        });
+    }
+
     /// "/a/b", "a/b", "a.b", "_root.a" or "_level0.a" → "_root.a.b" (Flash 4 slash
     /// syntax or dot syntax, relative to the main timeline).
     fn flash_target_as_path(target: &str) -> String {
@@ -930,14 +944,14 @@ impl SpriteDatumHandlers {
                 if let Some((sn, _cl, _cm)) = Self::resolve_sprite_flash_member(datum)? {
                     // play() overrides a prior `sprite.frame = N` hold — clear
                     // the asserted frame so a fresh instance plays, not pins.
-                    if let Some(target) = Self::flash_command_target(sn, args) {
-                        Self::flash_call_on_target(sn, &target, "play", None);
-                        return Ok(DatumRef::Void);
-                    }
                     reserve_player_mut(|player| {
                         player.movie.score.get_sprite_mut(sn as i16).flash_asserted_frame = None;
                     });
-                    ruffle_play(sn);
+                    if let Some(target) = Self::flash_command_target(sn, args) {
+                        Self::flash_call_on_target(sn, &target, "play", None);
+                    } else {
+                        ruffle_play(sn);
+                    }
                 }
                 Ok(DatumRef::Void)
             }
