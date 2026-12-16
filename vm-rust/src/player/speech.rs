@@ -99,8 +99,11 @@ fn voice_names() -> Vec<String> {
 }
 
 /// Stops any speech currently being spoken. Called on movie reset so speech from
-/// the movie being left does not continue into the next one.
+/// the movie being left does not continue into the next one. No-op outside the
+/// browser: `js()` (and every `JsValue` method) is wasm32-only, so a native call
+/// would panic in wasm-bindgen.
 pub fn cancel() {
+    #[cfg(target_arch = "wasm32")]
     js("stop", &JsValue::NULL);
 }
 
