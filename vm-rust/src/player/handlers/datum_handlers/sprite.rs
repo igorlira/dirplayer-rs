@@ -942,16 +942,17 @@ impl SpriteDatumHandlers {
             }
             "play" => {
                 if let Some((sn, _cl, _cm)) = Self::resolve_sprite_flash_member(datum)? {
+                    if let Some(target) = Self::flash_command_target(sn, args) {
+                        // play("clip") targets a clip; the root timeline's frame hold stays.
+                        Self::flash_call_on_target(sn, &target, "play", None);
+                        return Ok(DatumRef::Void);
+                    }
                     // play() overrides a prior `sprite.frame = N` hold — clear
                     // the asserted frame so a fresh instance plays, not pins.
                     reserve_player_mut(|player| {
                         player.movie.score.get_sprite_mut(sn as i16).flash_asserted_frame = None;
                     });
-                    if let Some(target) = Self::flash_command_target(sn, args) {
-                        Self::flash_call_on_target(sn, &target, "play", None);
-                    } else {
-                        ruffle_play(sn);
-                    }
+                    ruffle_play(sn);
                 }
                 Ok(DatumRef::Void)
             }

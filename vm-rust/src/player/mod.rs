@@ -2035,8 +2035,10 @@ impl DirPlayer {
         // so switching movies doesn't leave old sounds looping or leak players.
         self.sound_manager.stop_all();
         self.flash_frame_buffers.clear();
+        self.flash_sprite_loaded.clear();
         JsApi::dispatch_flash_reset_all();
         crate::player::handlers::datum_handlers::sprite::SpriteDatumHandlers::clear_flash_tell_targets();
+        crate::player::speech::cancel();
         // JS-Lingo runtimes live in a thread_local map, not on the player, so
         // they survive both this reset and a full player drop — clear them here.
         crate::player::js_lingo_loader::clear_all_runtimes();
@@ -6022,8 +6024,10 @@ pub(crate) async fn mount_net_movie(task_id: u32, target: MovieFrameTarget, eage
         // loads, and the values are lost.
         player.flash_frame_buffers.clear();
         player.flash_ready_sprites.clear();
+        player.flash_sprite_loaded.clear();
         JsApi::dispatch_flash_reset_all();
         crate::player::handlers::datum_handlers::sprite::SpriteDatumHandlers::clear_flash_tell_targets();
+        crate::player::speech::cancel();
         // Per-channel Flash bookkeeping belongs to the old movie's SWF too.
         // `flash_prev_frame` feeds the "non-looping SWF wrapped: park it on its last
         // frame" check; left at the old SWF's frame, the new SWF's frame 1 reads as a

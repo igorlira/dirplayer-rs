@@ -98,6 +98,12 @@ fn voice_names() -> Vec<String> {
     }
 }
 
+/// Stops any speech currently being spoken. Called on movie reset so speech from
+/// the movie being left does not continue into the next one.
+pub fn cancel() {
+    js("stop", &JsValue::NULL);
+}
+
 /// Handles `name(args)` when it is one of Director's speech functions; `None` otherwise.
 pub fn try_call(name: &str, args: &Vec<DatumRef>) -> Option<Result<DatumRef, ScriptError>> {
     let lname = name.to_ascii_lowercase();
