@@ -44,6 +44,7 @@ pub mod text_entry_members;
 pub mod score;
 pub mod script;
 pub mod script_ref;
+pub mod speech;
 pub mod sprite;
 pub mod stage;
 pub mod timeout;
@@ -1022,6 +1023,7 @@ impl DirPlayer {
                                 channel_num, member_ref.cast_lib, member_ref.cast_member,
                                 w, h, data.len(), paused_at_start, asserted_frame,
                             );
+                            crate::player::handlers::datum_handlers::sprite::SpriteDatumHandlers::clear_flash_tell_target(channel_num as i32);
                             JsApi::dispatch_flash_member_loaded(
                                 js_flash_key(channel_num),
                                 member_ref.cast_lib,
@@ -2033,7 +2035,10 @@ impl DirPlayer {
         // so switching movies doesn't leave old sounds looping or leak players.
         self.sound_manager.stop_all();
         self.flash_frame_buffers.clear();
+        self.flash_sprite_loaded.clear();
         JsApi::dispatch_flash_reset_all();
+        crate::player::handlers::datum_handlers::sprite::SpriteDatumHandlers::clear_flash_tell_targets();
+        crate::player::speech::cancel();
         // JS-Lingo runtimes live in a thread_local map, not on the player, so
         // they survive both this reset and a full player drop — clear them here.
         crate::player::js_lingo_loader::clear_all_runtimes();
@@ -6011,6 +6016,26 @@ pub(crate) async fn mount_net_movie(task_id: u32, target: MovieFrameTarget, eage
     // 3. Load the new movie data (preserving globals and allocator)
     reserve_player_mut(|player| {
         player.is_dispatching_events = prev_dispatching;
+        // The movie we are leaving may have Flash sprites in the same channels the new
+        // movie uses (a loader and its game both in channel 1). Tear those Ruffle
+        // instances down and forget that the channels were ready BEFORE the new movie's
+        // scripts run: otherwise its first beginSprite sends setVariable / goToFrame to
+        // the OLD movie's player, which is destroyed a moment later when the new member
+        // loads, and the values are lost.
+        player.flash_frame_buffers.clear();
+        player.flash_ready_sprites.clear();
+        player.flash_sprite_loaded.clear();
+        JsApi::dispatch_flash_reset_all();
+        crate::player::handlers::datum_handlers::sprite::SpriteDatumHandlers::clear_flash_tell_targets();
+        crate::player::speech::cancel();
+        // Per-channel Flash bookkeeping belongs to the old movie's SWF too.
+        // `flash_prev_frame` feeds the "non-looping SWF wrapped: park it on its last
+        // frame" check; left at the old SWF's frame, the new SWF's frame 1 reads as a
+        // wrap and the new sprite is parked on its final frame.
+        for channel in player.movie.score.channels.iter_mut() {
+            channel.sprite.flash_prev_frame = 0;
+            channel.sprite.flash_asserted_frame = None;
+        }
         player.movie.score.reset();
         player.clear_script_instance_list_caches();
         player.movie.frame_script_instance = None;
