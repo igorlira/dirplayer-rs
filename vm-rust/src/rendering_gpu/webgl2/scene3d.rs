@@ -26,6 +26,9 @@ use crate::{
 const SCENE3D_LOG: bool = true;
 
 fn log(msg: &str) {
+    #[cfg(target_arch = "wasm32")]
+    web_sys::console::log_1(&format!("[SCENE-3D] {}", msg).into());
+    #[cfg(not(target_arch = "wasm32"))]
     if SCENE3D_LOG {
         debug!("[SCENE-3D] {}", msg);
     }
