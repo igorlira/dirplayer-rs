@@ -7,6 +7,9 @@ repository = "https://github.com/igorlira/dirplayer-rs"
 license = "GPL-3.0-only"
 edition = "2024"
 
+[package.metadata.wasm-pack]
+wasm-opt = false
+
 [lib]
 crate-type = ["cdylib", "rlib"]
 
