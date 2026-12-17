@@ -617,15 +617,11 @@ impl ScriptInstanceDatumHandlers {
                     }
                 }
 
-                // Log once when we hit this error for debugging
-                static LOGGED_ONCE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-                if !LOGGED_ONCE.swap(true, std::sync::atomic::Ordering::Relaxed) {
-                    crate::console_warn!("ScriptInstance call error: handler={}, script={}", handler_name, script_name);
-                }
-                Err(ScriptError::new_code(
-                    ScriptErrorCode::HandlerNotFound,
-                    format!("No handler {handler_name} for script instance datum"),
-                ))
+                // No handler found anywhere (script, virtual scripts, ancestors).
+                // Director's behavior: silently return VOID for missing handlers.
+                // This matches the original engine where calling an undefined handler
+                // on a script instance is a no-op.
+                Ok(DatumRef::Void)
             }
         }
     }
