@@ -2878,7 +2878,7 @@ void main() {
 
         // Multiply from root to leaf: parent * ... * node
         let mut result = IDENTITY_4X4;
-        for t in chain.into_iter().rev() {
+        for t in chain.clone().into_iter().rev() {
             result = mat4_multiply_col_major(&result, &t);
         }
         
