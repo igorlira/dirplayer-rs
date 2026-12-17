@@ -23,7 +23,7 @@ use crate::{
     console_warn, director::chunks::w3d::types::*, player::symbols::{builtin::BuiltInSymbol, symbol::Symbol}
 };
 
-const SCENE3D_LOG: bool = false;
+const SCENE3D_LOG: bool = true;
 
 fn log(msg: &str) {
     if SCENE3D_LOG {
@@ -2881,6 +2881,17 @@ void main() {
         for t in chain.into_iter().rev() {
             result = mat4_multiply_col_major(&result, &t);
         }
+        
+        // Debug: log wheel transform chain
+        if node.name.as_lower_str().contains("wheel") || 
+           node.name.as_lower_str().contains("tire") ||
+           node.name.as_lower_str().contains("rim") {
+            log(&format!(
+                "[W3D-WHEEL-CHAIN] name={} chain_len={} result={:?}",
+                node.name, chain.len(), result
+            ));
+        }
+        
         result
     }
 
@@ -2920,6 +2931,16 @@ void main() {
             );
 
             let world_matrix = self.accumulate_transform_with_state(scene, model_node, runtime_state);
+            
+            // Debug: log wheel transforms
+            if model_node.name.as_lower_str().contains("wheel") || 
+               model_node.name.as_lower_str().contains("tire") ||
+               model_node.name.as_lower_str().contains("rim") {
+                log(&format!(
+                    "[W3D-WHEEL] name={} parent={} local_transform={:?} world={:?}",
+                    model_node.name, model_node.parent_name, model_node.transform, world_matrix
+                ));
+            }
             if has_skeleton_data {
                 let has_runtime_model_override = runtime_state
                     .map(|rs| rs.node_transforms.contains_key(&model_node.name))
