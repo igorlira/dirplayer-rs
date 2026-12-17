@@ -15,24 +15,11 @@ use web_sys::{
     WebGlUniformLocation,
 };
 
-use log::debug;
-
 use super::context::WebGL2Context;
 use super::mesh3d::Mesh3dBuffers;
 use crate::{
     console_warn, director::chunks::w3d::types::*, player::symbols::{builtin::BuiltInSymbol, symbol::Symbol}
 };
-
-const SCENE3D_LOG: bool = true;
-
-fn log(msg: &str) {
-    #[cfg(target_arch = "wasm32")]
-    web_sys::console::log_1(&format!("[SCENE-3D] {}", msg).into());
-    #[cfg(not(target_arch = "wasm32"))]
-    if SCENE3D_LOG {
-        debug!("[SCENE-3D] {}", msg);
-    }
-}
 
 /// GPU state for a single Shockwave3D member
 struct MemberGpuData {
@@ -151,6 +138,7 @@ struct TextureLayerBinding<'a> {
 
 struct TextureBindResult<'a> {
     diffuse: Option<&'a WebGlTexture>,
+    diffuse_is_opaque: bool,
     diffuse_tex_transform: [f32; 16], // texture coordinate transform for diffuse layer
     diffuse_wrap_transform: [f32; 16], // wrapTransformList[i] for #wrapPlanar et al.
     diffuse_wrap: (u8, u8), // (repeat_s, repeat_t) for diffuse: 0=clamp, 1=repeat
@@ -221,7 +209,6 @@ pub struct Scene3dRenderer {
     bloom_width: u32,
     bloom_height: u32,
     fullscreen_vao: Option<web_sys::WebGlVertexArrayObject>,
-    logged_members: std::collections::HashSet<(i32, i32)>,
     animation_time: f32,
     motion_transforms: HashMap<Symbol, [f32; 16]>,
     /// Single-track keyframe (object) motions that REPLACE a node's local
@@ -292,7 +279,6 @@ impl Scene3dRenderer {
             fullscreen_vao: None,
             fbo_width: 0,
             fbo_height: 0,
-            logged_members: std::collections::HashSet::new(),
             animation_time: 0.0,
             motion_transforms: HashMap::new(),
             motion_replace_transforms: HashMap::new(),
@@ -320,7 +306,6 @@ impl Scene3dRenderer {
         self.fbo_texture = None;
         self.fbo_depth = None;
         self.member_data.clear();
-        self.logged_members.clear();
     }
 
     /// Compile 3D shaders (lazy init on first use)
@@ -1212,13 +1197,6 @@ void main() {
                 return Ok(());
             }
             // Scene changed — remove stale data and rebuild
-            log(&format!(
-                "[W3D-GPU] Rebuilding GPU data for {:?}: version {:?} → {:?} (nodes={}, clod={}, raw={}, tex={}, shaders={})",
-                key, existing.scene_version, current_version,
-                scene.nodes.len(), scene.clod_meshes.len(), scene.raw_meshes.len(),
-                scene.texture_images.len(), scene.shaders.len(),
-            ));
-            self.logged_members.remove(&key);
         }
         // KEEP the outgoing entry: its GPU textures are reusable. A rebuild is
         // triggered by `scene_version`, which counts nodes/meshes/textures/
@@ -1351,27 +1329,6 @@ void main() {
                     let (idx_p, wgt_p) = pack_bone_influences_sorted(&mesh.bone_indices, &mesh.bone_weights);
                     bone_idx_packed = idx_p;
                     bone_wgt_packed = wgt_p;
-                    // Diagnostic: log bone data stats for first mesh with bones
-                    {
-                        use std::sync::Mutex; use std::collections::HashSet;
-                        static LOGGED_BD: Mutex<Option<HashSet<Symbol>>> = Mutex::new(None);
-                        if let Ok(mut g) = LOGGED_BD.lock() { let set = g.get_or_insert_with(HashSet::new);
-                        if set.insert(name.clone()) {
-                            let max_idx = bone_idx_packed.iter().flat_map(|v| v.iter()).cloned().fold(0.0f32, f32::max);
-                            let wgt_sums: Vec<f32> = bone_wgt_packed.iter().map(|w| w.iter().sum::<f32>()).collect();
-                            let min_sum = wgt_sums.iter().cloned().fold(f32::MAX, f32::min);
-                            let max_sum = wgt_sums.iter().cloned().fold(0.0f32, f32::max);
-                            let zero_wgt = wgt_sums.iter().filter(|s| **s < 0.001).count();
-                            let raw_lens: Vec<usize> = mesh.bone_indices.iter().take(3).map(|v| v.len()).collect();
-                            debug!(
-                                "[W3D-BONEDATA] mesh=\"{}\" verts={} bone_idx_count={} bone_wgt_count={} max_bone_idx={:.0} wgt_range=[{:.3},{:.3}] zero_wgt_verts={} raw_per_vert_lens={:?} first3_idx={:?} first3_wgt={:?}",
-                                name, mesh.positions.len(), mesh.bone_indices.len(), mesh.bone_weights.len(),
-                                max_idx, min_sum, max_sum, zero_wgt, raw_lens,
-                                &bone_idx_packed[..3.min(bone_idx_packed.len())],
-                                &bone_wgt_packed[..3.min(bone_wgt_packed.len())],
-                            );
-                        }}
-                    }
                     (Some(bone_idx_packed.as_slice()), Some(bone_wgt_packed.as_slice()))
                 } else {
                     (None, None)
@@ -1848,16 +1805,6 @@ void main() {
                             if mesh.tex_coords.len() >= 2 && !mesh.tex_coords[1].is_empty() {
                                 mesh_buf.update_texcoord2(context.gl(), &mesh.tex_coords[1]);
                                 mesh_buf.meshdeform_uv_synced = true;
-                                let resource_name = resource_name.as_str();
-                                // Log UV2 sync for MAP and Main models
-                                if resource_name.contains("MAP") || resource_name.starts_with("map")
-                                    || resource_name.starts_with("Main")
-                                {
-                                    log(&format!(
-                                        "[W3D-UV2-SYNC] resource=\"{}\" mesh={} uv2_count={}",
-                                        resource_name, mesh_idx, mesh.tex_coords[1].len()
-                                    ));
-                                }
                             }
                         }
                     }
@@ -2064,28 +2011,6 @@ void main() {
                     }
                 })
                 .collect();
-
-            // One-time diagnostic logging per member
-            if !self.logged_members.contains(&member_key) {
-                self.logged_members.insert(member_key);
-                let gpu_data = self.member_data.get(&member_key);
-                let mesh_group_keys: Vec<Symbol> = gpu_data.map(|d| d.mesh_groups.keys().cloned().collect()).unwrap_or_default();
-                let model_names: Vec<String> = model_nodes.iter().map(|n| {
-                    let res = if !n.model_resource_name.is_empty() { &n.model_resource_name } else { &n.resource_name };
-                    format!("{}→{}", n.name, res)
-                }).collect();
-                log(&format!(
-                    "[3D] Scene {:?}: {} model_nodes={:?}, mesh_groups={:?}, textures={}",
-                    member_key, model_nodes.len(), model_names, mesh_group_keys,
-                    gpu_data.map(|d| d.textures.len()).unwrap_or(0)
-                ));
-                // Log motion summary (count only, not per-track)
-                log(&format!(
-                    "[3D] {} motions, skeletons={:?}",
-                    scene.motions.len(),
-                    scene.skeletons.iter().map(|s| format!("{}({}b)", s.name, s.bones.len())).collect::<Vec<_>>(),
-                ));
-            }
 
             // Evaluate motion animations each frame
             self.motion_transforms.clear();
@@ -3052,21 +2977,6 @@ void main() {
                     }
                     mesh_buf.unbind(gl);
                 }
-            } else {
-                // Log missing mesh data — deduplicate by model name
-                use std::sync::Mutex;
-                use std::collections::HashSet;
-                static LOGGED_MISS: Mutex<Option<HashSet<Symbol>>> = Mutex::new(None);
-                if let Ok(mut guard) = LOGGED_MISS.lock() {
-                    let set = guard.get_or_insert_with(HashSet::new);
-                    if set.insert(model_node.name.clone()) {
-                        console_warn!(
-                            "[W3D-MISS] model=\"{}\" resource=\"{}\" (res=\"{}\", mres=\"{}\") — NOT in mesh_groups({} keys). parent=\"{}\"",
-                            model_node.name, resource, model_node.resource_name,
-                            model_node.model_resource_name, gpu_data.mesh_groups.len(), model_node.parent_name,
-                        );
-                    }
-                }
             }
         }
         // Restore culling/depth state if changed
@@ -3283,6 +3193,9 @@ void main() {
         for shader_name in &shader_names {
             if let Some(sh) = Self::find_shader_ci(&scene.shaders, *shader_name) {
                 for layer in &sh.texture_layers {
+                    if layer.tex_mode == 4 || layer.tex_mode == 6 {
+                        continue;
+                    }
                     let lname = layer.name.to_lowercase();
                     // A loaded texture that is NOT flagged as carrying alpha = opaque cover.
                     if gpu_data.textures.contains_key(&Symbol::from_str(&lname)) && !gpu_data.alpha_textures.contains(&Symbol::from_str(&lname)) {
@@ -3365,6 +3278,9 @@ void main() {
         for shader_name in &shader_names {
             if let Some(w3d_shader) = Self::find_shader_ci(&scene.shaders, *shader_name) {
                 for layer in &w3d_shader.texture_layers {
+                    if layer.tex_mode == 4 || layer.tex_mode == 6 {
+                        continue;
+                    }
                     if set.contains(&layer.name) {
                         return true;
                     }
@@ -3673,9 +3589,6 @@ void main() {
                 gl.tex_parameteri(WebGl2RenderingContext::TEXTURE_CUBE_MAP, WebGl2RenderingContext::TEXTURE_MAG_FILTER, WebGl2RenderingContext::LINEAR as i32);
                 gl.tex_parameteri(WebGl2RenderingContext::TEXTURE_CUBE_MAP, WebGl2RenderingContext::TEXTURE_WRAP_S, WebGl2RenderingContext::CLAMP_TO_EDGE as i32);
                 gl.tex_parameteri(WebGl2RenderingContext::TEXTURE_CUBE_MAP, WebGl2RenderingContext::TEXTURE_WRAP_T, WebGl2RenderingContext::CLAMP_TO_EDGE as i32);
-                log(&format!(
-                    "[3D-CUBEMAP] Created cubemap: \"{}\"", base_name
-                ));
                 cube_maps.insert(base_name.clone(), cube_tex);
             }
             gl.bind_texture(WebGl2RenderingContext::TEXTURE_CUBE_MAP, None);
@@ -3975,6 +3888,7 @@ void main() {
         let identity = [1.0,0.0,0.0,0.0, 0.0,1.0,0.0,0.0, 0.0,0.0,1.0,0.0, 0.0,0.0,0.0,1.0];
         let mut result = TextureBindResult {
             diffuse: None,
+            diffuse_is_opaque: false,
             diffuse_tex_transform: identity,
             diffuse_wrap_transform: identity,
             diffuse_wrap: (1, 1), // default: repeat
@@ -4044,6 +3958,7 @@ void main() {
                 }));
             if !is_baked_lighting && result.diffuse.is_none() {
                 result.diffuse = Some(tex);
+                result.diffuse_is_opaque = !gpu_data.alpha_textures.contains(&layer.name);
                 diffuse_name = lower;
                 if layer.tex_transform != identity {
                     result.diffuse_tex_transform = layer.tex_transform;
@@ -4278,6 +4193,7 @@ void main() {
         // 4. Shader has texture_layers → bind first diffuse texture
         let mut mat_found = false;
         let mut tex_bound = false;
+        let mut diffuse_is_opaque = false;
 
         // Check runtime shader override first
         let effective_shader_name = runtime_state
@@ -4299,6 +4215,7 @@ void main() {
                 // Bind texture layers
                 if let Some(gpu_data) = self.member_data.get(member_key) {
                     let layers = Self::find_texture_layers(&w3d_shader.texture_layers, gpu_data, w3d_shader.shader_type);
+                    diffuse_is_opaque = layers.diffuse_is_opaque;
                     tex_bound = Self::bind_texture_layers(gl, shader, &layers);
                 }
             }
@@ -4342,16 +4259,17 @@ void main() {
                         break;
                     }
                     let Some(w3d_shader) = Self::find_shader_ci(&scene.shaders, *cand) else { continue };
-                    let bound = if let Some(gpu_data) = self.member_data.get(member_key) {
+                    let (bound, candidate_diffuse_is_opaque) = if let Some(gpu_data) = self.member_data.get(member_key) {
                         let layers = Self::find_texture_layers(
                             &w3d_shader.texture_layers, gpu_data, w3d_shader.shader_type,
                         );
-                        Self::bind_texture_layers(gl, shader, &layers)
+                        (Self::bind_texture_layers(gl, shader, &layers), layers.diffuse_is_opaque)
                     } else {
-                        false
+                        (false, false)
                     };
                     if bound {
                         tex_bound = true;
+                        diffuse_is_opaque = candidate_diffuse_is_opaque;
                         // The shader that supplied the texture owns the material too —
                         // otherwise the model keeps DefaultMaterial's colours.
                         if let Some(mat) = Self::find_material_ci(&scene.materials, w3d_shader.material_name)
@@ -4411,7 +4329,7 @@ void main() {
             .and_then(|s| Self::find_material_ci(&scene.materials, s.material_name))
             .map(|m| m.opacity)
             .unwrap_or(1.0);
-        Self::apply_blend_mode(gl, shader, opacity, first_blend_func, force_blend);
+        Self::apply_blend_mode(gl, shader, opacity, diffuse_is_opaque, first_blend_func, force_blend);
     }
 
     /// Get the first texture layer's blend_func for a model node
@@ -4444,7 +4362,6 @@ void main() {
                 names.extend(binding.mesh_bindings.iter().cloned());
             }
         }
-        // An #add layer on ANY contributing shader wins — the surface is additive.
         let mut first = 0u8;
         let mut seen = false;
         for n in names.iter().filter(|n| !n.is_empty()) {
@@ -4462,29 +4379,26 @@ void main() {
         first
     }
 
-    /// The blend function that actually decides how a shader composites.
-    ///
-    /// Normally that is texture layer 1's, but Director's standard ADDITIVE
-    /// idiom puts the additive contribution on a LATER layer. `[M] 3D Shaders`
-    /// `BlendShader` builds it like this:
-    ///
-    /// ```lingo
-    /// tShader.blend = 0.0                    -- base contributes nothing
-    /// tShader.blendFunctionList[1] = #blend
-    /// tShader.blendConstantList[1] = 0.0
-    /// tShader.textureList[2] = tShader.textureList[1]
-    /// tShader.blendFunctionList[2] = #add    -- SAME texture, added on top
-    /// ```
-    ///
-    /// Reading only layer 1 saw `#blend` at constant 0 and drew nothing, so
-    /// AreaZero's muzzle flash, bullet streaks, sparks and smoke never appeared
-    /// (defect 3.2). If ANY layer is `#add` (IFX blend func 1) the surface is
-    /// additive.
+    /// Return the framebuffer blend mode for a shader. An additive layer with a
+    /// different texture is a material operation and stays in the fragment shader.
     fn effective_blend_func(shader: &crate::director::chunks::w3d::types::W3dShader) -> u8 {
-        if shader.texture_layers.iter().any(|l| l.blend_func == 1) {
+        let Some(first) = shader.texture_layers.iter().find(|l| {
+            !l.name.is_empty() && l.tex_mode != 4 && l.tex_mode != 6
+        }) else {
+            return 0;
+        };
+        if first.blend_func == 1 {
             return 1;
         }
-        shader.texture_layers.first().map(|l| l.blend_func).unwrap_or(0)
+        if shader.texture_layers.iter().any(|l| {
+            l.blend_func == 1
+                && l.tex_mode != 4
+                && l.tex_mode != 6
+                && l.name == first.name
+        }) {
+            return 1;
+        }
+        first.blend_func
     }
 
     /// True when a model composites additively — its shader carries an `#add`
@@ -4517,7 +4431,8 @@ void main() {
         }
         names.iter().any(|n| {
             Self::find_shader_ci(&scene.shaders, *n)
-                .map(|s| s.texture_layers.iter().any(|l| l.blend_func == 1))
+                .map(Self::effective_blend_func)
+                .map(|func| func == 1)
                 .unwrap_or(false)
         })
     }
@@ -4555,9 +4470,11 @@ void main() {
                     gl.uniform1f(shader.u_opacity.as_ref(), 1.0);
                 }
                 let mut tex_bound = false;
+                let mut diffuse_is_opaque = false;
                 let mut _has_lightmap_layer = false;
                 if let Some(gpu_data) = self.member_data.get(member_key) {
                     let layers = Self::find_texture_layers(&w3d_shader.texture_layers, gpu_data, w3d_shader.shader_type);
+                    diffuse_is_opaque = layers.diffuse_is_opaque;
                     _has_lightmap_layer = !layers.extra_layers.is_empty();
                     tex_bound = Self::bind_texture_layers(gl, shader, &layers);
                 }
@@ -4582,7 +4499,7 @@ void main() {
                 // the #add on a LATER layer (layer 0 is #blend at constant 0).
                 let first_bf = Self::effective_blend_func(w3d_shader);
                 let opacity = mat.map(|m| m.opacity).unwrap_or(1.0);
-                Self::apply_blend_mode(gl, shader, opacity, first_bf, force_blend);
+                Self::apply_blend_mode(gl, shader, opacity, diffuse_is_opaque, first_bf, force_blend);
                 return true;
             }
         }
@@ -4708,11 +4625,12 @@ void main() {
                     .unwrap_or(0);
             }
 
-            let mut tex_bound = false;
-            if let (Some(gpu_data), Some(w3d_shader)) = (self.member_data.get(member_key), w3d_shader) {
+            let (tex_bound, candidate_diffuse_is_opaque) = if let (Some(gpu_data), Some(w3d_shader)) = (self.member_data.get(member_key), w3d_shader) {
                 let layers = Self::find_texture_layers(&w3d_shader.texture_layers, gpu_data, w3d_shader.shader_type);
-                tex_bound = Self::bind_texture_layers(gl, shader, &layers);
-            }
+                (Self::bind_texture_layers(gl, shader, &layers), layers.diffuse_is_opaque)
+            } else {
+                (false, false)
+            };
 
             if tex_bound {
                 if let Some(m) = mat {
@@ -4723,36 +4641,10 @@ void main() {
                 if !use_diffuse {
                     gl.uniform4f(shader.u_diffuse_color.as_ref(), 1.0, 1.0, 1.0, 1.0);
                 }
-                // effective_blend_func, not layer 0. This is the call that actually
-                // decides how AreaZero's MenuCharacter FX composite: their material
-                // is bound per-mesh through the model resource, and layer 0 is
-                // `#blend` at constant 0 with the `#add` on layer 1. Reading layer 0
-                // gave 3, so the additive branch never ran and the muzzle flash,
-                // bullet streaks and sparks drew nothing.
-                let first_bf = w3d_shader
-                    .map(|s| Self::effective_blend_func(s))
-                    .unwrap_or(0);
+                let first_bf = w3d_shader.map(Self::effective_blend_func).unwrap_or(0);
                 let opacity = mat.map(|m| m.opacity).unwrap_or(1.0);
-                Self::apply_blend_mode(gl, shader, opacity, first_bf, force_blend);
+                Self::apply_blend_mode(gl, shader, opacity, candidate_diffuse_is_opaque, first_bf, force_blend);
                 return true;
-            }
-        }
-
-        // Log multi-mesh models that end up without texture
-        if res_info.shader_bindings.iter().any(|b| b.mesh_bindings.len() > 1) {
-            use std::sync::Mutex;
-            use std::collections::HashSet;
-            static LOGGED_NOTEX2: Mutex<Option<HashSet<String>>> = Mutex::new(None);
-            let key = format!("{}:{}", model_node.name, mesh_idx);
-            if let Ok(mut guard) = LOGGED_NOTEX2.lock() {
-                let set = guard.get_or_insert_with(HashSet::new);
-                if set.insert(key) {
-                    let has_best = best_material.is_some();
-                    log(&format!(
-                        "[W3D-NOTEX-MESH] model=\"{}\" mesh={} candidates={:?} has_best_material={} → using material-only (no texture)",
-                        model_node.name, mesh_idx, candidate_names, has_best,
-                    ));
-                }
             }
         }
 
@@ -4772,7 +4664,7 @@ void main() {
             } else {
                 gl.uniform1i(shader.u_has_texture.as_ref(), 0);
             }
-            Self::apply_blend_mode(gl, shader, mat.opacity, best_blend_func, force_blend);
+            Self::apply_blend_mode(gl, shader, mat.opacity, false, best_blend_func, force_blend);
             return true;
         }
 
@@ -4790,9 +4682,16 @@ void main() {
         gl.uniform1f(shader.u_opacity.as_ref(), mat.opacity);
     }
 
-    /// Set GL blend mode based on material opacity and shader blend function.
-    /// `force_blend` = true when drawing in the transparent pass (models with alpha textures).
-    fn apply_blend_mode(gl: &WebGl2RenderingContext, shader: &Shader3d, opacity: f32, first_layer_blend_func: u8, force_blend: bool) {
+    /// Set GL blend mode based on surface opacity and shader blend function.
+    /// An opaque diffuse texture overrides a stale material opacity value.
+    fn apply_blend_mode(
+        gl: &WebGl2RenderingContext,
+        shader: &Shader3d,
+        opacity: f32,
+        diffuse_is_opaque: bool,
+        first_layer_blend_func: u8,
+        force_blend: bool,
+    ) {
         // IFX first-layer blend func: 0 = IFX_SELECT_ARG0, 1 = IFX_ADD,
         // 2 = IFX_MODULATE (out = texture * lit color — the NORMAL lit case).
         // Blend func alone never disables lighting: a full-bright element (skybox,
@@ -4800,8 +4699,9 @@ void main() {
         // not by mislabelling IFX_MODULATE as "#replace". Treating blend_func==2 as
         // unlit flattened every ordinary textured model (e.g. the Dummy character,
         // whose whole face is IFX_MODULATE), so `u_texture_unlit` stays off here.
-        let _ = first_layer_blend_func;
+        let opacity = if diffuse_is_opaque { 1.0 } else { opacity.clamp(0.0, 1.0) };
         gl.uniform1i(shader.u_texture_unlit.as_ref(), 0);
+        gl.uniform1f(shader.u_opacity.as_ref(), opacity);
         // Director's additive idiom sets `shader.blend = 0` so the BASE layer
         // contributes nothing, then adds the real contribution on an `#add`
         // layer. That 0 must not be folded into the additive draw as well or it
@@ -6044,5 +5944,50 @@ fn mat4_multiply_col_major(a: &[f32; 16], b: &[f32; 16]) -> [f32; 16] {
         }
     }
     r
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn layer(name: &str, blend_func: u8) -> W3dTextureLayer {
+        W3dTextureLayer {
+            name: Symbol::from_str(name),
+            blend_func,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn different_additive_overlay_stays_inside_material() {
+        let shader = W3dShader {
+            texture_layers: vec![layer("livery", 0), layer("reflection", 1)],
+            ..Default::default()
+        };
+
+        assert_eq!(Scene3dRenderer::effective_blend_func(&shader), 0);
+    }
+
+    #[test]
+    fn reflection_additive_layer_never_changes_framebuffer_mode() {
+        let mut reflection = layer("paint", 1);
+        reflection.tex_mode = 4;
+        let shader = W3dShader {
+            texture_layers: vec![layer("paint", 3), reflection],
+            ..Default::default()
+        };
+
+        assert_eq!(Scene3dRenderer::effective_blend_func(&shader), 3);
+    }
+
+    #[test]
+    fn duplicate_additive_layer_keeps_additive_effect() {
+        let shader = W3dShader {
+            texture_layers: vec![layer("flash", 3), layer("flash", 1)],
+            ..Default::default()
+        };
+
+        assert_eq!(Scene3dRenderer::effective_blend_func(&shader), 1);
+    }
 }
 
