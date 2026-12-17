@@ -29,6 +29,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
   TEST_ASSETS_URL: ${{ secrets.TEST_ASSETS_URL }}
   HABBO_V7_USERNAME: ${{ secrets.HABBO_V7_USERNAME }}
   HABBO_V7_PASSWORD: ${{ secrets.HABBO_V7_PASSWORD }}
@@ -58,7 +59,7 @@ jobs:
       contents: write
     steps:
       - name: Checkout (with submodules)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
           submodules: true
@@ -83,10 +84,10 @@ jobs:
             python3 -c "import sys,json; pkgs=json.load(sys.stdin)['packages']; print(next(p['version'] for p in pkgs if p['name']=='wasm-bindgen'))")
           cargo install wasm-bindgen-cli --version "$VER"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: inputs.suite != 'native'
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - name: Install npm dependencies
