@@ -22,19 +22,19 @@ jobs:
             # standardized dirplayer-standalone-* release artifact.
             build-args: --win nsis zip --x64
             artifact-suffix: windows-x64
-            binaryen-url: https://github.com/WebAssembly/binaryen/releases/download/version_116/binaryen-version_116-x86_64-windows.tar.gz
+            binaryen-platform: windows
           - os: windows-latest
             os-name: Windows
             arch: arm64
             build-args: --win --arm64
             artifact-suffix: windows-arm64
-            binaryen-url: https://github.com/WebAssembly/binaryen/releases/download/version_116/binaryen-version_116-x86_64-windows.tar.gz
+            binaryen-platform: windows
           - os: macos-latest
             os-name: macOS
             arch: x64
             build-args: --mac zip --x64
             artifact-suffix: macos-x64
-            binaryen-url: https://github.com/WebAssembly/binaryen/releases/download/version_116/binaryen-version_116-x86_64-macos.tar.gz
+            binaryen-platform: macos
           - os: macos-latest
             os-name: macOS
             arch: arm64
@@ -43,19 +43,19 @@ jobs:
             # The extension and polyfill zips are platform-independent, so
             # package them on a single leg of the matrix.
             package-web: true
-            binaryen-url: https://github.com/WebAssembly/binaryen/releases/download/version_116/binaryen-version_116-x86_64-macos.tar.gz
+            binaryen-platform: macos
           - os: ubuntu-latest
             os-name: Linux
             arch: x64
             build-args: --linux AppImage --x64
             artifact-suffix: linux-x64
-            binaryen-url: https://github.com/WebAssembly/binaryen/releases/download/version_116/binaryen-version_116-x86_64-linux.tar.gz
+            binaryen-platform: linux
           - os: ubuntu-latest
             os-name: Linux
             arch: arm64
             build-args: --linux AppImage --arm64
             artifact-suffix: linux-arm64
-            binaryen-url: https://github.com/WebAssembly/binaryen/releases/download/version_116/binaryen-version_116-x86_64-linux.tar.gz
+            binaryen-platform: linux
 
     env:
       CARGO_TERM_COLOR: always
@@ -91,13 +91,25 @@ jobs:
 
       - name: Install Native Wasm Optimizer (Binaryen)
         run: |
-          curl -L "${{ matrix.binaryen-url }}" -o binaryen.tar.gz
+          set -euo pipefail
+          binaryen_tag=$(curl -fsSL --retry 3 https://api.github.com/repos/WebAssembly/binaryen/releases/latest | python3 -c 'import json, sys; print(json.load(sys.stdin)["tag_name"])')
+          binaryen_prefix="binaryen-${binaryen_tag}"
+          binaryen_archive="${binaryen_prefix}-x86_64-${{ matrix.binaryen-platform }}.tar.gz"
+          curl -fsSL --retry 3 "https://github.com/WebAssembly/binaryen/releases/download/${binaryen_tag}/${binaryen_archive}" -o binaryen.tar.gz
+          binaryen_dir=$(tar -tzf binaryen.tar.gz | sed -n '1s|/.*||p')
           tar -xzf binaryen.tar.gz
-          cd binaryen-version_116/bin
+          binaryen_bin="$PWD/$binaryen_dir/bin"
           if [ "${{ matrix.os }}" != "windows-latest" ]; then
-            sudo cp wasm-opt /usr/local/bin/
+            mkdir -p "$HOME/.cargo/bin"
+            install -m 0755 "$binaryen_bin/wasm-opt" "$HOME/.cargo/bin/wasm-opt"
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          else
+            echo "$binaryen_bin" >> "$GITHUB_PATH"
+            export PATH="$binaryen_bin:$PATH"
           fi
-          echo "$(pwd)" >> $GITHUB_PATH
+          command -v wasm-opt
+          wasm-opt --version
         shell: bash
 
       - name: Install Linux Extras
@@ -121,6 +133,13 @@ jobs:
         shell: bash
         env:
           CI: false
+
+      - name: Optimize Wasm with installed Binaryen
+        run: |
+          set -euo pipefail
+          wasm-opt vm-rust/pkg/vm_rust_bg.wasm -o vm-rust/pkg/vm_rust_bg.wasm-opt.wasm -Oz
+          mv vm-rust/pkg/vm_rust_bg.wasm-opt.wasm vm-rust/pkg/vm_rust_bg.wasm
+        shell: bash
 
       - name: Package Electron App binaries
         # --publish never: electron-builder defaults to `onTagOrDraft` in CI and

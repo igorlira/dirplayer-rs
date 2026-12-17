@@ -20,11 +20,17 @@ jobs:
       - uses: jetli/wasm-pack-action@v0.4.0
       - name: Install Binaryen (wasm-opt)
         run: |
-          curl -L https://github.com/WebAssembly/binaryen/releases/download/version_118/binaryen-version_118-x86_64-linux.tar.gz -o binaryen.tar.gz
+          set -euo pipefail
+          binaryen_tag=$(curl -fsSL --retry 3 https://api.github.com/repos/WebAssembly/binaryen/releases/latest | python3 -c 'import json, sys; print(json.load(sys.stdin)["tag_name"])')
+          binaryen_dir="binaryen-${binaryen_tag}"
+          curl -fsSL --retry 3 "https://github.com/WebAssembly/binaryen/releases/download/${binaryen_tag}/${binaryen_dir}-x86_64-linux.tar.gz" -o binaryen.tar.gz
           tar -xzf binaryen.tar.gz
-          cd binaryen-version_118/bin
-          sudo cp wasm-opt /usr/local/bin/
-          echo "$(pwd)" >> $GITHUB_PATH
+          mkdir -p "$HOME/.cargo/bin"
+          install -m 0755 "$binaryen_dir/bin/wasm-opt" "$HOME/.cargo/bin/wasm-opt"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          command -v wasm-opt
+          wasm-opt --version
         shell: bash
       - name: Test vm-rust (native)
         working-directory: vm-rust
