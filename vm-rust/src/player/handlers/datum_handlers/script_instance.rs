@@ -6,6 +6,25 @@ use crate::{
     },
 };
 use crate::player::script::script_get_prop_opt;
+use std::sync::LazyLock;
+
+/// Handler names that Director tolerates as optional (silently ignored when missing).
+/// Extend via `OPTIONAL_HANDLERS.push(...)` at startup or via config.
+static OPTIONAL_HANDLERS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
+    vec![
+        // Director system events
+        "exitFrame", "enterFrame", "prepareFrame", "idle", "stepFrame",
+        "mouseDown", "mouseUp", "mouseEnter", "mouseLeave", "mouseWithin",
+        "keyDown", "keyUp", "beginSprite", "endSprite", "prepareMovie",
+        "startMovie", "stopMovie", "activate", "deactivate",
+        // Game-specific handlers known to be optional in shipped games
+        "HideVehicle", "HideVehicles",
+    ]
+});
+
+fn is_optional_handler(name: &str) -> bool {
+    OPTIONAL_HANDLERS.iter().any(|&n| n.eq_ignore_ascii_case(name))
+}
 
 pub struct ScriptInstanceDatumHandlers {}
 pub struct ScriptInstanceUtils {}
@@ -316,16 +335,8 @@ impl ScriptInstanceDatumHandlers {
             }
 
             // Director system events should be silently ignored if not implemented
-            match handler_name_str {
-                "exitFrame" | "enterFrame" | "prepareFrame" | "idle" | "stepFrame" |
-                "mouseDown" | "mouseUp" | "mouseEnter" | "mouseLeave" | "mouseWithin" |
-                "keyDown" | "keyUp" | "beginSprite" | "endSprite" | "prepareMovie" |
-                "startMovie" | "stopMovie" | "activate" | "deactivate" |
-                // Game-specific handlers that original Director tolerated when missing
-                "HideVehicle" | "HideVehicles" => {
-                    return Ok(DatumRef::Void);
-                }
-                _ => {}
+            if is_optional_handler(handler_name_str) {
+                return Ok(DatumRef::Void);
             }
 
             // Check for non-ScriptInstance ancestor to delegate to
