@@ -7448,37 +7448,58 @@ fn get_member_default_rect_size(
     (320.0, 240.0)
 }
 
-/// Resolve the skeleton that belongs to a model node, by its resource name — the same
-/// match `setup_skinning_for_resource` uses for the renderer. Falls back to a skeleton
-/// named after the model itself, then to the first skeleton (single-skeleton scenes).
-///
-/// Fixes `bone[]` / `bone.count` / `resource.bone.count` for CLONED skinned models:
-/// Rasterwerks spawns many bots, each a clone with its OWN cloned skeleton, so the old
-/// `scene.skeletons.first()` returned the wrong (or original) skeleton and bone access
-/// failed (`resource.bone.count = 0`). `model_or_resource_name` may be a model NODE name
-/// (bonesPlayer.bone…) or a resource name (resource.bone…); both resolve here.
-fn find_skeleton_for_model<'a>(
-    scene: &'a crate::director::chunks::w3d::types::W3dScene,
-    model_or_resource_name: &str,
-) -> Option<&'a crate::director::chunks::w3d::types::W3dSkeleton> {
-    // Model node → its resource → skeleton named after that resource.
-    if let Some(node) = scene.nodes.iter().find(|n| n.name.eq_ignore_ascii_case(model_or_resource_name)) {
-        let res = if !node.model_resource_name.is_empty() {
-            node.model_resource_name.as_str()
-        } else {
-            node.resource_name.as_str()
+#[cfg(test)]
+mod skeleton_tests {
+    use super::*;
+
+    #[test]
+    fn rigid_models_do_not_inherit_another_models_skeleton() {
+        crate::player::symbols::symbol_table::init_symbol_table();
+        let rig = Symbol::from_str("character");
+        let scene = W3dScene {
+            skeletons: vec![W3dSkeleton { name: rig, bones: vec![] }],
+            nodes: vec![
+                W3dNode {
+                    node_type: W3dNodeType::Model,
+                    name: Symbol::from_str("prop"),
+                    model_resource_name: Symbol::from_str("rigid"),
+                    ..Default::default()
+                },
+                W3dNode {
+                    node_type: W3dNodeType::Model,
+                    name: Symbol::from_str("actor"),
+                    model_resource_name: rig,
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
         };
-        if !res.is_empty() {
-            if let Some(sk) = scene.skeletons.iter().find(|s| s.name.eq_ignore_ascii_case(res)) {
+
+        assert!(find_skeleton_for_model(&scene, "prop").is_none());
+        assert!(find_skeleton_for_model(&scene, "rigid").is_none());
+        assert_eq!(find_skeleton_for_model(&scene, "actor").unwrap().name, rig);
+        assert_eq!(find_skeleton_for_model(&scene, "character").unwrap().name, rig);
+    }
+}
+
+pub(super) fn find_skeleton_for_model<'a>(
+    scene: &'a W3dScene,
+    model_or_resource_name: &str,
+) -> Option<&'a W3dSkeleton> {
+    if scene.skeletons.is_empty() || model_or_resource_name.is_empty() {
+        return None;
+    }
+    if let Some(node) = scene.nodes.iter().find(|n| n.name.eq_ignore_ascii_case(model_or_resource_name)) {
+        for resource in [node.model_resource_name, node.resource_name] {
+            if resource.is_empty() {
+                continue;
+            }
+            if let Some(sk) = scene.skeletons.iter().find(|s| s.name == resource) {
                 return Some(sk);
             }
         }
     }
-    // Direct name match (resource.bone… passes the resource name, which IS the skeleton name).
-    if let Some(sk) = scene.skeletons.iter().find(|s| s.name.eq_ignore_ascii_case(model_or_resource_name)) {
-        return Some(sk);
-    }
-    scene.skeletons.first()
+    scene.skeletons.iter().find(|s| s.name.eq_ignore_ascii_case(model_or_resource_name))
 }
 
 /// The local matrix a playing per-model keyframePlayer imposes on `node_name`, for

@@ -9,6 +9,7 @@ use crate::{
     player::{
         cast_lib::CastMemberRef,
         cast_member::{CastMemberType, Shockwave3dMember, Text3dSource, Text3dState},
+        handlers::datum_handlers::shockwave3d_object::find_skeleton_for_model,
         reserve_player_mut, reserve_player_ref,
         symbols::{builtin::BuiltInSymbol, symbol::Symbol},
         DatumRef, DirPlayer, ScriptError,
@@ -1502,7 +1503,7 @@ impl Shockwave3dMemberHandlers {
 
                         // Copy source shaders, model resources, meshes, and textures that don't exist in target scene
                         if let Some(ref src_ref) = source_member_ref {
-                            let (src_shaders, src_materials, src_model_resources, src_clod_meshes, src_raw_meshes, src_textures, src_lights, src_light_nodes, src_skeletons, src_motions) = {
+                            let (src_shaders, src_materials, src_model_resources, src_clod_meshes, src_raw_meshes, src_textures, src_lights, src_light_nodes, src_skeleton) = {
                                 let src_member = player.movie.cast_manager.find_member_by_ref(src_ref);
                                 let scene = src_member.and_then(|sm| sm.member_type.as_shockwave3d())
                                     .and_then(|sw3d| sw3d.parsed_scene.as_ref());
@@ -1561,13 +1562,9 @@ impl Shockwave3dMemberHandlers {
                                 let light_nodes: Vec<_> = scene.map(|s| s.nodes.iter()
                                     .filter(|n| n.node_type == crate::director::chunks::w3d::types::W3dNodeType::Light)
                                     .cloned().collect()).unwrap_or_default();
-                                let skeletons: Vec<_> = scene.map(|s| s.skeletons.clone()).unwrap_or_default();
-                                // A skeleton without its motions is just a bind pose. Agent Free
-                                // Ride clones "player" out of member 5 into the member 1 scene it
-                                // actually renders, and the rider stood in his T-pose because the
-                                // clip stayed behind in the source member.
-                                let motions: Vec<_> = scene.map(|s| s.motions.clone()).unwrap_or_default();
-                                (shaders, materials, resources, meshes, raw, textures, lights, light_nodes, skeletons, motions)
+                                let skeleton = scene.filter(|_| obj_type == BuiltInSymbol::Model)
+                                    .and_then(|s| find_skeleton_for_model(s, &source_model_name)).cloned();
+                                (shaders, materials, resources, meshes, raw, textures, lights, light_nodes, skeleton)
                             };
 
                             debug!(
@@ -1826,42 +1823,11 @@ impl Shockwave3dMemberHandlers {
                                                 scene.nodes.push(node.clone());
                                             }
                                         }
-                                        // Copy the skeleton that BELONGS to the source model
-                                        // (named after its resource), not just the first skeleton
-                                        // in the source scene — which may be a DIFFERENT model's
-                                        // rig (e.g. a 3-bone hair skeleton). Copying the wrong one
-                                        // left the cloned biped with too few bones, so bone[6]
-                                        // (the head) was out of range: the hair fell back to the
-                                        // model transform and the skeletal animation couldn't pose.
-                                        let skel_key = if !source_model_resource_name.as_str().is_empty() {
-                                            map_res(source_model_resource_name)
-                                        } else if !source_resource_name.as_str().is_empty() {
-                                            map_res(source_resource_name)
-                                        } else { Symbol::empty() };
-                                        let src_skel = src_skeletons.iter().find(|s|
-                                                s.name == source_model_resource_name
-                                                || s.name == source_resource_name)
-                                            .or_else(|| src_skeletons.first());
-                                        if let Some(skeleton) = src_skel {
+                                        if let Some(mut skeleton) = src_skeleton {
+                                            let skel_key = map_res(res_key);
                                             if !skel_key.is_empty() && !scene.skeletons.iter().any(|s| s.name == skel_key) {
-                                                let mut cloned = skeleton.clone();
-                                                cloned.name = Symbol::from_str(&skel_key.as_str());
-                                                scene.skeletons.push(cloned);
-
-                                                // Bring the rig's clips across too — a skeleton with
-                                                // no motion is just a bind pose. Keep each clip's
-                                                // ORIGINAL name even though the skeleton is renamed
-                                                // to the clone's key: scripts play motions by the
-                                                // source name (Agent Free Ride clones "player" in as
-                                                // "veh_player_1" and then calls play("player")).
-                                                // Motion tracks address bones by name, so a copied
-                                                // clip drives the renamed skeleton unchanged.
-                                                for motion in &src_motions {
-                                                    if scene.motions.iter().any(|m| m.name == motion.name) {
-                                                        continue;
-                                                    }
-                                                    scene.motions.push(motion.clone());
-                                                }
+                                                skeleton.name = skel_key;
+                                                scene.skeletons.push(skeleton);
                                             }
                                         }
                                     }
@@ -1894,12 +1860,7 @@ impl Shockwave3dMemberHandlers {
                                 .unwrap_or(Symbol::from_str(&source_shader_name.to_string()))
                         };
 
-                        // Copy the source member's keyframe MOTIONS so the cloned
-                        // model's keyframePlayer.play(name) can find them — clone
-                        // otherwise copies geometry/shaders/meshes but NOT motions.
-                        // (Splat: pac-man feet footA/footB clones play "footA-Key"/
-                        // "footB-Key"; the motion's track is named after the source
-                        // node "footA"/"footB", which matches the same-named clone.)
+                        // Both keyframePlayer and bonesPlayer play clips by their original names.
                         let src_motions: Vec<crate::director::chunks::w3d::types::W3dMotion> = if obj_type == "model" {
                             source_member_ref.as_ref()
                                 .and_then(|sr| player.movie.cast_manager.find_member_by_ref(sr))

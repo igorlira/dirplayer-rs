@@ -2087,13 +2087,6 @@ void main() {
                 ));
             }
 
-            // Per-frame debug: log all model nodes with transforms
-            for node in &model_nodes {
-                let world = self.accumulate_transform_with_state(scene, node, runtime_state);
-                log(&format!("[W3D-FRAME] name={} parent={} local={:?} world={:?}", 
-                    node.name, node.parent_name, node.transform, world));
-            }
-
             // Evaluate motion animations each frame
             self.motion_transforms.clear();
             self.motion_replace_transforms.clear();
@@ -2888,20 +2881,9 @@ void main() {
 
         // Multiply from root to leaf: parent * ... * node
         let mut result = IDENTITY_4X4;
-        for t in chain.clone().into_iter().rev() {
+        for t in chain.into_iter().rev() {
             result = mat4_multiply_col_major(&result, &t);
         }
-        
-        // Debug: log wheel transform chain
-        if node.name.as_lower_str().contains("wheel") || 
-           node.name.as_lower_str().contains("tire") ||
-           node.name.as_lower_str().contains("rim") {
-            log(&format!(
-                "[W3D-WHEEL-CHAIN] name={} chain_len={} result={:?}",
-                node.name, chain.len(), result
-            ));
-        }
-        
         result
     }
 
@@ -2941,16 +2923,6 @@ void main() {
             );
 
             let world_matrix = self.accumulate_transform_with_state(scene, model_node, runtime_state);
-            
-            // Debug: log wheel transforms
-            if model_node.name.as_lower_str().contains("wheel") || 
-               model_node.name.as_lower_str().contains("tire") ||
-               model_node.name.as_lower_str().contains("rim") {
-                log(&format!(
-                    "[W3D-WHEEL] name={} parent={} local_transform={:?} world={:?}",
-                    model_node.name, model_node.parent_name, model_node.transform, world_matrix
-                ));
-            }
             if has_skeleton_data {
                 let has_runtime_model_override = runtime_state
                     .map(|rs| rs.node_transforms.contains_key(&model_node.name))
