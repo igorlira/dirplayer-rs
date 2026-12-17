@@ -320,7 +320,9 @@ impl ScriptInstanceDatumHandlers {
                 "exitFrame" | "enterFrame" | "prepareFrame" | "idle" | "stepFrame" |
                 "mouseDown" | "mouseUp" | "mouseEnter" | "mouseLeave" | "mouseWithin" |
                 "keyDown" | "keyUp" | "beginSprite" | "endSprite" | "prepareMovie" |
-                "startMovie" | "stopMovie" | "activate" | "deactivate" => {
+                "startMovie" | "stopMovie" | "activate" | "deactivate" |
+                // Game-specific handlers that original Director tolerated when missing
+                "HideVehicle" | "HideVehicles" => {
                     return Ok(DatumRef::Void);
                 }
                 _ => {}
