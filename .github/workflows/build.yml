@@ -92,7 +92,8 @@ jobs:
       - name: Install Native Wasm Optimizer (Binaryen)
         run: |
           set -euo pipefail
-          binaryen_tag=$(curl -fsSL --retry 3 https://api.github.com/repos/WebAssembly/binaryen/releases/latest | python3 -c 'import json, sys; print(json.load(sys.stdin)["tag_name"])')
+          binaryen_latest_url=$(curl -fsSL --retry 3 -o /dev/null -w '%{url_effective}' https://github.com/WebAssembly/binaryen/releases/latest)
+          binaryen_tag="${binaryen_latest_url##*/}"
           binaryen_prefix="binaryen-${binaryen_tag}"
           binaryen_archive="${binaryen_prefix}-x86_64-${{ matrix.binaryen-platform }}.tar.gz"
           curl -fsSL --retry 3 "https://github.com/WebAssembly/binaryen/releases/download/${binaryen_tag}/${binaryen_archive}" -o binaryen.tar.gz

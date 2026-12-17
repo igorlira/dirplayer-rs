@@ -21,7 +21,8 @@ jobs:
       - name: Install Binaryen (wasm-opt)
         run: |
           set -euo pipefail
-          binaryen_tag=$(curl -fsSL --retry 3 https://api.github.com/repos/WebAssembly/binaryen/releases/latest | python3 -c 'import json, sys; print(json.load(sys.stdin)["tag_name"])')
+          binaryen_latest_url=$(curl -fsSL --retry 3 -o /dev/null -w '%{url_effective}' https://github.com/WebAssembly/binaryen/releases/latest)
+          binaryen_tag="${binaryen_latest_url##*/}"
           binaryen_dir="binaryen-${binaryen_tag}"
           curl -fsSL --retry 3 "https://github.com/WebAssembly/binaryen/releases/download/${binaryen_tag}/${binaryen_dir}-x86_64-linux.tar.gz" -o binaryen.tar.gz
           tar -xzf binaryen.tar.gz
