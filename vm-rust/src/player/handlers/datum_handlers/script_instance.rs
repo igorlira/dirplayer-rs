@@ -6,25 +6,6 @@ use crate::{
     },
 };
 use crate::player::script::script_get_prop_opt;
-use std::sync::LazyLock;
-
-/// Handler names that Director tolerates as optional (silently ignored when missing).
-/// Extend via `OPTIONAL_HANDLERS.push(...)` at startup or via config.
-static OPTIONAL_HANDLERS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
-    vec![
-        // Director system events
-        "exitFrame", "enterFrame", "prepareFrame", "idle", "stepFrame",
-        "mouseDown", "mouseUp", "mouseEnter", "mouseLeave", "mouseWithin",
-        "keyDown", "keyUp", "beginSprite", "endSprite", "prepareMovie",
-        "startMovie", "stopMovie", "activate", "deactivate",
-        // Game-specific handlers known to be optional in shipped games
-        "HideVehicle", "HideVehicles",
-    ]
-});
-
-fn is_optional_handler(name: &str) -> bool {
-    OPTIONAL_HANDLERS.iter().any(|&n| n.eq_ignore_ascii_case(name))
-}
 
 pub struct ScriptInstanceDatumHandlers {}
 pub struct ScriptInstanceUtils {}
@@ -334,12 +315,7 @@ impl ScriptInstanceDatumHandlers {
                 });
             }
 
-            // Director system events should be silently ignored if not implemented
-            if is_optional_handler(handler_name_str) {
-                return Ok(DatumRef::Void);
-            }
-
-            // Check for non-ScriptInstance ancestor to delegate to
+            // Check for non-ScriptInstance ancestor to delegate to (timeouts, etc.)
             let (ancestor_ref, ancestor_type) = reserve_player_ref(|player| {
                 if let Some(ancestor) = Self::find_non_script_ancestor(datum, player) {
                     let datum_type = player.get_datum(&ancestor).type_enum();
@@ -364,10 +340,12 @@ impl ScriptInstanceDatumHandlers {
                     }
                 }
             }
-            Err(ScriptError::new(format!(
-                "No async handler {} for script instance datum",
-                handler_name
-            )))
+
+            // No handler found anywhere (script, virtual scripts, ancestors).
+            // Director's behavior: silently return VOID for missing handlers.
+            // This matches the original engine where calling an undefined handler
+            // on a script instance is a no-op.
+            Ok(DatumRef::Void)
         }
     }
 
