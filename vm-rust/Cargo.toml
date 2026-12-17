@@ -166,7 +166,7 @@ lto = "fat"
 codegen-units = 1
 
 [package.metadata.wasm-pack.profile.release]
-wasm-opt = ["-O4"]
+wasm-opt = false
 
 [package.metadata.wasm-pack.profile.release.wasm-bindgen]
 dwarf-debug-info = false
