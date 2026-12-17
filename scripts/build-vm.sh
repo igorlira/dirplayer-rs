@@ -2,5 +2,5 @@
 set -e
 
 cd vm-rust
-wasm-pack build --target web --release
+WASM_OPT=0 wasm-pack build --target web --release
 cd ..
