@@ -966,6 +966,10 @@ impl DirPlayer {
             // channel no longer shows ANY live Flash member; otherwise just drop
             // the stale bookkeeping entry and leave the new instance alone.
             if !self.channel_holds_live_flash(ch) {
+                crate::utils::log_i(&format!(
+                    "[FLASH-UNLOAD] sprite#{} {}:{} -> {:?}: destroying JS instance",
+                    ch, cl, cm, cur
+                ));
                 JsApi::dispatch_flash_member_unloaded(js_flash_key(ch));
                 self.flash_frame_buffers.remove(&ch);
             }
@@ -1160,6 +1164,10 @@ impl DirPlayer {
         }
         self.flash_sprite_loaded.retain(|(_, cl, _)| *cl != cast_lib);
         for sn in sprites {
+            crate::utils::log_i(&format!(
+                "[FLASH-UNLOAD] sprite#{} cast_lib {} unloaded: destroying JS instance",
+                sn, cast_lib
+            ));
             // Destroy the JS-side Ruffle instance first (cancels its capture
             // RAF so it can't re-insert a frame buffer after we drop it).
             JsApi::dispatch_flash_member_unloaded(sn as i32);
@@ -6025,6 +6033,7 @@ pub(crate) async fn mount_net_movie(task_id: u32, target: MovieFrameTarget, eage
         player.flash_frame_buffers.clear();
         player.flash_ready_sprites.clear();
         player.flash_sprite_loaded.clear();
+        crate::utils::log_i("[FLASH-RESET] gotoNetMovie: destroying all flash instances");
         JsApi::dispatch_flash_reset_all();
         crate::player::handlers::datum_handlers::sprite::SpriteDatumHandlers::clear_flash_tell_targets();
         crate::player::speech::cancel();
