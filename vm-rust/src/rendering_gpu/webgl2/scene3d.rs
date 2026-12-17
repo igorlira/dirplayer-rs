@@ -2084,6 +2084,13 @@ void main() {
                 ));
             }
 
+            // Per-frame debug: log all model nodes with transforms
+            for node in &model_nodes {
+                let world = self.accumulate_transform_with_state(scene, node, runtime_state);
+                log(&format!("[W3D-FRAME] name={} parent={} local={:?} world={:?}", 
+                    node.name, node.parent_name, node.transform, world));
+            }
+
             // Evaluate motion animations each frame
             self.motion_transforms.clear();
             self.motion_replace_transforms.clear();
