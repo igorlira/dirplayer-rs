@@ -661,8 +661,10 @@ pub fn euler_to_matrix(rx_deg: f64, ry_deg: f64, rz_deg: f64) -> [f64; 16] {
     ]
 }
 
-/// Extract euler angles from rotation matrix (matching euler_to_matrix convention)
+/// Extract euler angles from rotation matrix (matching euler_to_matrix convention).
+/// Like Director: in f32, and at gimbal lock (y = +-90) z = 0 with the rest in x.
 fn matrix_to_euler(m: &[f64; 16]) -> (f64, f64, f64) {
+    let m: [f32; 16] = std::array::from_fn(|i| m[i] as f32);
     // Normalize rotation columns to remove scale before extracting angles
     let s0 = (m[0]*m[0] + m[1]*m[1] + m[2]*m[2]).sqrt().max(1e-10);
     let s1 = (m[4]*m[4] + m[5]*m[5] + m[6]*m[6]).sqrt().max(1e-10);
@@ -673,7 +675,7 @@ fn matrix_to_euler(m: &[f64; 16]) -> (f64, f64, f64) {
              0.0, 0.0, 0.0, 1.0];
 
     // Guard: if matrix contains NaN, return zero rotation
-    if !n[0].is_finite() || !n[2].is_finite() || !n[10].is_finite() {
+    if n.iter().any(|v| !v.is_finite()) {
         return (0.0, 0.0, 0.0);
     }
 
@@ -683,14 +685,14 @@ fn matrix_to_euler(m: &[f64; 16]) -> (f64, f64, f64) {
 
     let (rx, rz);
     if cy.abs() > 1e-6 {
-        rx = (n[6] / cy).atan2(n[10] / cy);
-        rz = (n[1] / cy).atan2(n[0] / cy);
+        rx = n[6].atan2(n[10]);
+        rz = n[1].atan2(n[0]);
     } else {
-        rx = 0.0;
-        rz = n[4].atan2(n[5]);
+        rx = n[4].atan2(n[5]);
+        rz = 0.0;
     }
 
-    (rx.to_degrees(), ry.to_degrees(), rz.to_degrees())
+    (rx.to_degrees() as f64, ry.to_degrees() as f64, rz.to_degrees() as f64)
 }
 
 /// Extract axis-angle representation from the rotation part of a 4x4 matrix.
