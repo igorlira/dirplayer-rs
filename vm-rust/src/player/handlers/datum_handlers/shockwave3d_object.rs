@@ -1258,8 +1258,7 @@ impl Shockwave3dObjectDatumHandlers {
                             if is_detach {
                                 w3d.runtime_state.detached_nodes.insert(s3d_ref.name.clone());
                             } else {
-                                // Remove by case-insensitive match
-                                w3d.runtime_state.detached_nodes.retain(|n| *n != s3d_ref.name);
+                                w3d.reenter_world(s3d_ref.name);
                             }
                             if let Some(scene) = w3d.scene_mut() {
                                 if let Some(node) = scene.nodes.iter_mut().find(|n| n.name == s3d_ref.name) {
@@ -1292,6 +1291,17 @@ impl Shockwave3dObjectDatumHandlers {
                 "specular" => {
                     // For lights: specular = 1/0 (enable/disable specular contribution)
                     // For shaders: handled elsewhere
+                    Ok(())
+                },
+                "attenuation" => {
+                    // vector(constant, linear, quadratic): light falls off as 1/(c + l*d + q*d^2)
+                    if let (BuiltInSymbol::Light, Datum::Vector(v)) = (s3d_ref.object_type, value) {
+                        let scene = player.movie.cast_manager.find_mut_member_by_ref(&member_ref)
+                            .and_then(|m| m.member_type.as_shockwave3d_mut()).and_then(|w3d| w3d.scene_mut());
+                        if let Some(l) = scene.and_then(|sc| sc.lights.iter_mut().find(|l| l.name == s3d_ref.name)) {
+                            l.attenuation = [v[0] as f32, v[1] as f32, v[2] as f32];
+                        }
+                    }
                     Ok(())
                 },
                 "spotAngle" => {
@@ -2082,7 +2092,8 @@ impl Shockwave3dObjectDatumHandlers {
                                                         [1.0,0.0,0.0],[1.0,0.0,0.0],[1.0,0.0,0.0],[1.0,0.0,0.0],
                                                         [-1.0,0.0,0.0],[-1.0,0.0,0.0],[-1.0,0.0,0.0],[-1.0,0.0,0.0],
                                                     ];
-                                                    let uv_face = vec![[0.0,1.0_f32],[1.0,1.0],[1.0,0.0],[0.0,0.0]];
+                                                    // Pre-centered UVs, like the other primitives (the shader maps (u, v) to (u+0.5, 0.5-v)).
+                                                    let uv_face = vec![[-0.5,-0.5_f32],[0.5,-0.5],[0.5,0.5],[-0.5,0.5]];
                                                     let mut uv = Vec::with_capacity(24);
                                                     for _ in 0..6 { uv.extend_from_slice(&uv_face); }
                                                     let f = vec![
@@ -3573,7 +3584,7 @@ impl Shockwave3dObjectDatumHandlers {
                             }
                             if let Some(member) = player.movie.cast_manager.find_mut_member_by_ref(&member_ref) {
                                 if let Some(w3d) = member.member_type.as_shockwave3d_mut() {
-                                    w3d.runtime_state.detached_nodes.remove(&child_name);
+                                    w3d.reenter_world(child_name);
                                     if let Some(scene) = w3d.scene_mut() {
                                         if let Some(node) = scene.nodes.iter_mut().find(|n| n.name == child_name) {
                                             node.parent_name = s3d_ref.name.clone();
@@ -3613,7 +3624,7 @@ impl Shockwave3dObjectDatumHandlers {
                     let member_ref = CastMemberRef { cast_lib: s3d_ref.cast_lib, cast_member: s3d_ref.cast_member };
                     if let Some(member) = player.movie.cast_manager.find_mut_member_by_ref(&member_ref) {
                         if let Some(w3d) = member.member_type.as_shockwave3d_mut() {
-                            w3d.runtime_state.detached_nodes.remove(&s3d_ref.name);
+                            w3d.reenter_world(s3d_ref.name);
                             if let Some(scene) = w3d.scene_mut() {
                                 if let Some(node) = scene.nodes.iter_mut().find(|n| n.name == s3d_ref.name) {
                                     if node.parent_name.is_empty() {
@@ -6950,6 +6961,10 @@ impl Shockwave3dObjectDatumHandlers {
             "visible" => {
                 let v = light.map(|l| l.enabled).unwrap_or(true);
                 Ok(player.alloc_datum(Datum::Int(if v { 1 } else { 0 })))
+            },
+            "attenuation" => {
+                let a = light.map(|l| l.attenuation).unwrap_or([1.0, 0.0, 0.0]);
+                Ok(player.alloc_datum(Datum::Vector([a[0] as f64, a[1] as f64, a[2] as f64])))
             },
             "spotAngle" => {
                 let v = light.map(|l| l.spot_angle).unwrap_or(90.0);

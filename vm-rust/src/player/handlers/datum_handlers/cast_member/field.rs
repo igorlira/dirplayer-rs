@@ -616,7 +616,7 @@ impl FieldMemberHandlers {
                 |_player| value.string_value(),
                 |cast_member, value| {
                     let field = cast_member.member_type.as_field_mut().unwrap();
-                    field.set_text_preserving_caret(value?.trim_end_matches('\0').to_string());
+                    field.set_text_preserving_caret(value?.trim_end_matches('\0').replace("\r\n", "\r"));
                     Ok(())
                 },
             ),

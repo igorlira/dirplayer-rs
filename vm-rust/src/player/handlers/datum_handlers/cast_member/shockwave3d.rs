@@ -1327,6 +1327,13 @@ impl Shockwave3dMemberHandlers {
                                 w3d.parsed_scene = Some(std::rc::Rc::new(fresh));
                             }
                             w3d.runtime_state = crate::player::cast_member::Shockwave3dRuntimeState::from_info(&w3d.info, w3d.parsed_scene.as_deref());
+                            // An empty member's default UIDirectional light does not light the
+                            // world after resetWorld (the projector's D3D trace never sends it).
+                            if let (true, Some(sc)) = (w3d.w3d_data.is_empty(), w3d.parsed_scene.as_ref()) {
+                                if let Some(l) = sc.lights.iter().find(|l| l.name.as_str().eq_ignore_ascii_case("UIDirectional")) {
+                                    w3d.runtime_state.detached_nodes.insert(l.name);
+                                }
+                            }
                         }
                         return Ok(player.alloc_datum(Datum::Void));
                     }
@@ -2187,7 +2194,7 @@ impl Shockwave3dMemberHandlers {
                                                             name: obj_sym,
                                                             positions: vec![[-0.5,-0.5,0.0],[0.5,-0.5,0.0],[0.5,0.5,0.0],[-0.5,0.5,0.0]],
                                                             normals: vec![[0.0,0.0,1.0]; 4],
-                                                            tex_coords: vec![vec![[0.0,1.0],[1.0,1.0],[1.0,0.0],[0.0,0.0]]],
+                                                            tex_coords: vec![vec![[-0.5,-0.5],[0.5,-0.5],[0.5,0.5],[-0.5,0.5]]], // pre-centered, as in the width/length rebuild
                                                             faces: vec![[0,1,2],[0,2,3]],
                                                             diffuse_colors: vec![], specular_colors: vec![],
                                                             bone_indices: vec![], bone_weights: vec![],
@@ -2198,7 +2205,7 @@ impl Shockwave3dMemberHandlers {
                                                             name: obj_sym,
                                                             positions: vec![[-0.5,-0.5,0.0],[0.5,-0.5,0.0],[0.5,0.5,0.0],[-0.5,0.5,0.0]],
                                                             normals: vec![[0.0,0.0,-1.0]; 4],
-                                                            tex_coords: vec![vec![[1.0,1.0],[0.0,1.0],[0.0,0.0],[1.0,0.0]]],
+                                                            tex_coords: vec![vec![[0.5,-0.5],[-0.5,-0.5],[-0.5,0.5],[0.5,0.5]]], // pre-centered, as in the width/length rebuild
                                                             faces: vec![[0,2,1],[0,3,2]],
                                                             diffuse_colors: vec![], specular_colors: vec![],
                                                             bone_indices: vec![], bone_weights: vec![],
@@ -2244,7 +2251,9 @@ impl Shockwave3dMemberHandlers {
                                                         [1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 0.0, 0.0],
                                                         [-1.0, 0.0, 0.0], [-1.0, 0.0, 0.0], [-1.0, 0.0, 0.0], [-1.0, 0.0, 0.0],
                                                     ];
-                                                    let face_uv = vec![[0.0, 1.0_f32], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
+                                                    // Pre-centered, like the #box rebuild in shockwave3d_object.rs:
+                                                    // the vertex shader maps a stored (u, v) to (u+0.5, 0.5-v).
+                                                    let face_uv = vec![[-0.5, -0.5_f32], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
                                                     let mut uv_all = Vec::with_capacity(24);
                                                     for _ in 0..6 { uv_all.extend_from_slice(&face_uv); }
                                                     let uv = vec![uv_all];
