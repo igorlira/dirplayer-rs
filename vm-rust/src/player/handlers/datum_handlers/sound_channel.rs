@@ -2292,15 +2292,6 @@ impl SoundChannel {
         mp3_bytes: Vec<u8>,
         sound_member: SoundMember,
     ) -> Result<(), JsValue> {
-        // Guard: prevent re-entrant decode/play
-        {
-            let ch = self_rc.borrow();
-            if *ch.is_decoding.borrow() {
-                warn!("⚠️ Channel {} already decoding – skipping", ch.channel_num);
-                return Ok(());
-            }
-        }
-
         // Set decoding flag and increment generation
         let my_generation = {
             let mut ch = self_rc.borrow_mut();
