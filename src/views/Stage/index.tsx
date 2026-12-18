@@ -248,6 +248,9 @@ export default function Stage({ showControls, enableGestures }: { showControls?:
   // suppress the regular onInput char-by-char dispatch path so we don't double
   // up insertion (compositionend already commits the final string).
   const isComposingRef = useRef(false);
+  // Hidden input: keys whose key_down onKeyDown sent, and the last keyCode.
+  const sentKeysRef = useRef<Set<string>>(new Set());
+  const lastKeyCodeRef = useRef(0);
   // single-finger pan (when panMode is on)
   const singlePanRef = useRef<{ startPointer: Pt; startPan: Pt } | null>(null);
   const middlePanRef = useRef<{ startPointer: Pt; startPan: Pt } | null>(null);
@@ -369,17 +372,20 @@ export default function Stage({ showControls, enableGestures }: { showControls?:
       }
     };
     // Handle keyboard during pointer lock (focus may be on canvas, not the div)
+    // Keys aimed inside the stage already reach its own handlers.
+    const isStageKey = (e: KeyboardEvent) =>
+      !!outerRef.current?.contains(e.target as Node);
     const handleKeyDown = (e: KeyboardEvent) => {
       if (ownsPointerLock()) {
         // Don't prevent ESC — browser needs it to exit pointer lock
         if (e.key !== "Escape") e.preventDefault();
-        if (!e.repeat) {
+        if (!e.repeat && !isStageKey(e)) {
           key_down(e.key, e.keyCode);
         }
       }
     };
     const handleKeyUp = (e: KeyboardEvent) => {
-      if (ownsPointerLock()) {
+      if (ownsPointerLock() && !isStageKey(e)) {
         key_up(e.key, e.keyCode);
       }
     };
@@ -860,6 +866,7 @@ export default function Stage({ showControls, enableGestures }: { showControls?:
         autoCapitalize="off"
         spellCheck={false}
         onKeyDown={e => {
+          lastKeyCodeRef.current = e.keyCode;
           // Handle special keys that don't produce input events.
           // Allow browser key-repeat through to wasm so holding e.g. Backspace
           // continuously deletes characters at the browser's repeat cadence
@@ -883,6 +890,7 @@ export default function Stage({ showControls, enableGestures }: { showControls?:
           // a Ctrl shortcut.
           if (e.key === 'Shift' || e.key === 'Control' || e.key === 'Meta'
               || e.key === 'Alt' || e.key === 'AltGraph') {
+            sentKeysRef.current.add(e.key);
             key_down(e.key, e.keyCode);
             return;
           }
@@ -891,11 +899,14 @@ export default function Stage({ showControls, enableGestures }: { showControls?:
                            'Home', 'End'];
           if (special.includes(e.key)) {
             e.preventDefault();
+            sentKeysRef.current.add(e.key);
             key_down(e.key, e.keyCode);
           }
           // Regular characters flow through to onInput below
         }}
         onKeyUp={e => {
+          // Typed characters get their key_up from onInput.
+          if (!sentKeysRef.current.delete(e.key)) return;
           key_up(e.key, e.keyCode);
         }}
         onCompositionStart={() => {
@@ -924,8 +935,13 @@ export default function Stage({ showControls, enableGestures }: { showControls?:
             // Use toUpperCase().charCodeAt(0) to match JS keyCode convention
             // (e.g. 'a' → 65 not 97) so the keyboard_map maps correctly.
             const chars = value.split('');
+            // One character from a real keydown: use its keyCode (` is 192).
+            const real = lastKeyCodeRef.current;
+            lastKeyCodeRef.current = 0;
+            const codeOf = (ch: string) =>
+              chars.length === 1 && real && real !== 229 ? real : ch.toUpperCase().charCodeAt(0);
             for (let i = 0; i < chars.length; i++) {
-              key_down(chars[i], chars[i].toUpperCase().charCodeAt(0));
+              key_down(chars[i], codeOf(chars[i]));
             }
             input.value = '';
             // Defer key_up so the async keyDown command handler can read
@@ -933,7 +949,7 @@ export default function Stage({ showControls, enableGestures }: { showControls?:
             // key_down() sets state immediately but the handler runs async.
             setTimeout(() => {
               for (let i = 0; i < chars.length; i++) {
-                key_up(chars[i], chars[i].toUpperCase().charCodeAt(0));
+                key_up(chars[i], codeOf(chars[i]));
               }
             }, 100);
           }
