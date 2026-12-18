@@ -2629,7 +2629,8 @@ impl BuiltInHandlerManager {
                 } else {
                     code as u16
                 };
-                let is_pressed = player
+                // Shockwave's keyPressed(50) never sees the ` key.
+                let is_pressed = key_code != 50 && player
                     .keyboard_manager
                     .down_keys
                     .iter()
