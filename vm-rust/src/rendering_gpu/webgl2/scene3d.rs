@@ -127,6 +127,7 @@ struct Shader3d {
     u_light_dir: Option<WebGlUniformLocation>,
     u_light_spot_angle: Option<WebGlUniformLocation>,
     u_light_spot_exp: Option<WebGlUniformLocation>,
+    u_light_range: Option<WebGlUniformLocation>,
     u_camera_pos: Option<WebGlUniformLocation>,
     u_global_ambient: Option<WebGlUniformLocation>,
     u_fog_enabled: Option<WebGlUniformLocation>,
@@ -343,6 +344,7 @@ uniform mat4 u_bone_matrices[48];
 // Texture coordinate transform (post-projection UV-space tweak)
 uniform mat4 u_tex_transform;
 uniform int u_texcoord2_direct;
+uniform int u_has_texcoord2;
 // Diffuse layer UV projection mode: 0=mesh UVs, 5=#wrapPlanar (object-space XY)
 uniform int u_uv_proj_mode;
 // Per Director spec: wrapTransformList[i] is applied to the mapping space
@@ -355,6 +357,71 @@ out vec2 v_texcoord;
 out vec2 v_texcoord2;
 out float v_view_dist;
 out vec4 v_vertex_color;
+
+// Per-vertex lighting, as Shockwave's Direct3D 9 fixed-function renderer does it:
+// lit and clamped at the vertices, interpolated, modulated with the texture, with
+// specular added after texturing. Flat and toon shading keep the per-pixel loop.
+uniform int u_num_lights;
+uniform vec3 u_light_pos[8];
+uniform vec3 u_light_color[8];
+uniform int u_light_type[8];
+uniform vec3 u_light_atten[8];
+uniform vec3 u_light_dir[8];
+uniform float u_light_spot_angle[8];
+uniform float u_light_spot_exp[8];
+uniform float u_light_range[8];
+uniform vec3 u_camera_pos;
+uniform vec3 u_global_ambient;
+uniform vec4 u_diffuse_color;
+uniform vec4 u_ambient_color;
+uniform vec4 u_specular_color;
+uniform vec4 u_emissive_color;
+uniform float u_shininess;
+uniform int u_has_texture;
+uniform int u_has_vertex_color;
+uniform int u_flat_shading;
+uniform int u_shader_mode;
+out vec3 v_lit;      // emissive + ambient + diffuse, clamped per vertex (D3D)
+out vec3 v_lit_spec; // specular, clamped per vertex, added after texturing
+
+void vertex_lighting(vec3 P, vec3 N) {
+    vec3 base = (u_has_texture == 0 && u_has_vertex_color > 0) ? a_vertex_color.rgb : u_diffuse_color.rgb;
+    vec3 amb = u_global_ambient;
+    vec3 dif = vec3(0.0);
+    vec3 spe = vec3(0.0);
+    vec3 V = normalize(u_camera_pos - P);
+    for (int i = 0; i < 8; i++) {
+        if (i >= u_num_lights) break;
+        if (u_light_type[i] == 0) { amb += u_light_color[i]; continue; }
+        vec3 L;
+        float atten = 1.0;
+        if (u_light_type[i] == 1) {
+            L = normalize(u_light_pos[i]);
+        } else {
+            vec3 d = u_light_pos[i] - P;
+            float dist = length(d);
+            L = d / max(dist, 1e-6);
+            atten = 1.0 / (u_light_atten[i].x + u_light_atten[i].y * dist + u_light_atten[i].z * dist * dist);
+            if (u_light_range[i] > 0.0 && dist > u_light_range[i]) atten = 0.0;
+            if (u_light_spot_angle[i] > 0.0) {
+                float spot_cos = dot(-L, u_light_dir[i]);
+                float cone_cos = cos(u_light_spot_angle[i]);
+                if (spot_cos < cone_cos) atten = 0.0;
+                else atten *= pow(spot_cos, u_light_spot_exp[i]) * smoothstep(cone_cos, cone_cos + 0.02, spot_cos);
+            }
+        }
+        // One-sided: Direct3D does not flip the normal toward the viewer.
+        float ndl = dot(N, L);
+        if (ndl <= 0.0) continue;
+        dif += atten * ndl * u_light_color[i];
+        if (u_shininess > 0.0) {
+            vec3 H = normalize(L + V);
+            spe += atten * pow(max(dot(N, H), 0.0), u_shininess) * u_light_color[i];
+        }
+    }
+    v_lit = clamp(u_emissive_color.rgb + amb * u_ambient_color.rgb + dif * base, 0.0, 1.0);
+    v_lit_spec = clamp(spe * u_specular_color.rgb, 0.0, 1.0);
+}
 
 void main() {
     v_vertex_color = a_vertex_color;
@@ -395,19 +462,23 @@ void main() {
     v_texcoord = (u_tex_transform * vec4(base_uv, 0.0, 1.0)).xy;
     if (u_skinning_enabled == -1) {
         v_texcoord2 = a_texcoord2;  // overlay: pass through as-is
+    } else if (u_has_texcoord2 == 0) {
+        v_texcoord2 = base_uv;  // no 2nd UV set: later layers use the mesh UVs, without layer 1's textureTransform
     } else if (u_texcoord2_direct > 0) {
         v_texcoord2 = vec2(a_texcoord2.x, 1.0 - a_texcoord2.y);  // meshDeform: flip V for Director→OpenGL
     } else {
         v_texcoord2 = vec2(a_texcoord2.x + 0.5, 0.5 - a_texcoord2.y);
     }
     v_view_dist = -view_pos.z;
+    vertex_lighting(world_pos.xyz, normalize(v_normal));
     gl_Position = u_projection * view_pos;
     gl_PointSize = 2.0;  // for #point renderStyle (ignored when drawing tris/lines)
 }
 "#;
 
         let fs_source = r#"#version 300 es
-precision mediump float;
+// highp: lighting uniforms are shared with the vertex shader.
+precision highp float;
 // Fragment shaders default `int` to mediump, but vertex shaders default it to
 // highp. A uniform shared across both stages must match precision or GLSL ES
 // linking fails ("Uniform `u_texcoord2_direct` is not linkable between attached
@@ -421,6 +492,8 @@ in vec2 v_texcoord;
 in vec2 v_texcoord2;
 in float v_view_dist;
 in vec4 v_vertex_color;
+in vec3 v_lit;
+in vec3 v_lit_spec;
 
 // Must match the vertex shader's precision (highp, the VS default) — a precision
 // mismatch on a uniform shared across stages is a GLSL ES link error.
@@ -467,6 +540,7 @@ uniform vec3 u_light_atten[8];   // (constant, linear, quadratic) per light
 uniform vec3 u_light_dir[8];     // direction for directional/spot lights
 uniform float u_light_spot_angle[8]; // spot cone angle (radians, 0 = not spot)
 uniform float u_light_spot_exp[8];   // spot falloff exponent (0 = uniform/hard edge, SpotDecay off)
+uniform float u_light_range[8];      // D3D light Range (0 = none)
 uniform vec3 u_camera_pos;
 uniform vec3 u_global_ambient;
 
@@ -546,6 +620,7 @@ vec3 apply_fog(vec3 color) {
 }
 
 void main() {
+    bool vertex_lit = (u_flat_shading == 0 && u_shader_mode != 1);
     // A fully-transparent material (frog01's `clearS`, blend 0 → opacity 0) is
     // invisible, but in the opaque/cutout pass (depth_mask ON) it would still write
     // DEPTH — an invisible depth wall that culls everything behind it. The game-over
@@ -579,7 +654,7 @@ void main() {
         vec3 lighting = u_emissive_color.rgb + u_global_ambient * u_ambient_color.rgb;
 
         for (int i = 0; i < 8; i++) {
-            if (i >= u_num_lights) break;
+            if (vertex_lit || i >= u_num_lights) break;
             if (u_light_type[i] == 0) {
                 // Ambient light: adds lightColor * materialAmbient
                 lighting += u_light_color[i] * u_ambient_color.rgb;
@@ -593,6 +668,7 @@ void main() {
                     float dist = length(light_dir);
                     L = light_dir / dist;
                     atten = 1.0 / (u_light_atten[i].x + u_light_atten[i].y * dist + u_light_atten[i].z * dist * dist);
+                    if (u_light_range[i] > 0.0 && dist > u_light_range[i]) atten = 0.0;
                     // Spot light cone attenuation. Director's spotAngle is the
                     // HALF-cone angle (dict: "corresponds to half the angle; for a
                     // 90° angle pass 45.0"), so the cone edge is cos(spotAngle) — do
@@ -621,7 +697,7 @@ void main() {
         }
 
         // IFX fixed-function clamps per-vertex lighting to [0,1] before GL_MODULATE
-        lighting = clamp(lighting, vec3(0.0), vec3(1.0));
+        lighting = vertex_lit ? v_lit : clamp(lighting, vec3(0.0), vec3(1.0));
         // GL_MODULATE: fragment = texture * lighting * vertex color. Vertex colors
         // are identity-white for normal meshes; extruded 3D text bakes its tunnel
         // shading here (gray side walls vs white front) so the glyphs read 3D.
@@ -635,18 +711,10 @@ void main() {
 
         // Apply second texture layer (shadow/lightmap) if present
         if (u_has_lightmap > 0) {
-            // Use 2nd UV set if available, otherwise same as primary
-            vec2 lm_uv = (u_has_texcoord2 > 0) ? v_texcoord2 : v_texcoord;
-            vec4 lm_sample = texture(u_lightmap_tex, lm_uv);
-            float intensity = u_lightmap_intensity;
-            if (u_has_lightmap == 1) {
-                // Multiply blend: lightmap represents light intensity.
-                // Bright lightmap = lit (keep base), dark lightmap = shadow (darken).
-                final_color *= mix(vec3(1.0), lm_sample.rgb, intensity);
-            } else if (u_has_lightmap == 2) {
-                // Additive blend (lightmap): brighten with light data
-                final_color += lm_sample.rgb * intensity;
-            }
+            vec4 lm_sample = texture(u_lightmap_tex, v_texcoord2);
+            // 1 = multiply (baked light), 2 = add, 3 = #blend by constant,
+            // 4 = #blend by the layer's alpha.
+            final_color = blend_layer(final_color, lm_sample, u_has_lightmap, u_lightmap_intensity);
         }
 
         // Apply third texture layer if present
@@ -656,18 +724,11 @@ void main() {
             vec3 refl = texture(u_layer2_tex, sphere_map_uv(N, v_position)).rgb;
             final_color = mix(final_color, refl, u_layer2_intensity);
         } else if (u_layer2_blend > 0) {
-            vec2 l2_uv = (u_has_texcoord2 > 0) ? v_texcoord2 : v_texcoord;
-            vec4 l2_sample = texture(u_layer2_tex, l2_uv);
-            float l2_intensity = u_layer2_intensity;
-            if (u_layer2_blend == 1) {
-                // Multiply blend (shadow map)
-                final_color *= mix(vec3(1.0), l2_sample.rgb, l2_intensity);
-            } else if (u_layer2_blend == 2) {
-                // Additive blend (lightmap)
-                final_color += l2_sample.rgb * l2_intensity;
-            }
+            vec4 l2_sample = texture(u_layer2_tex, v_texcoord2);
+            final_color = blend_layer(final_color, l2_sample, u_layer2_blend, u_layer2_intensity);
         }
 
+        if (vertex_lit && u_texture_unlit == 0) final_color += v_lit_spec;
         frag_color = vec4(apply_fog(final_color), u_opacity * tex_sample.a);
         return;
     }
@@ -682,6 +743,8 @@ void main() {
         // that the baked lightmap multiplies over. Applying dynamic lighting again
         // here washes out the floor and doesn't match Director's output.
         result += base_color;
+    } else if (vertex_lit) {
+        result = v_lit;
     } else {
         result += u_global_ambient * u_ambient_color.rgb;
 
@@ -699,6 +762,7 @@ void main() {
                     float dist = length(light_dir);
                     L = light_dir / dist;
                     atten = 1.0 / (u_light_atten[i].x + u_light_atten[i].y * dist + u_light_atten[i].z * dist * dist);
+                    if (u_light_range[i] > 0.0 && dist > u_light_range[i]) atten = 0.0;
                     // Spot cone (spotAngle = half-cone angle, per Director dict).
                     if (u_light_spot_angle[i] > 0.0) {
                         float spot_cos = dot(normalize(-light_dir), u_light_dir[i]);
@@ -733,8 +797,7 @@ void main() {
     // Apply lightmap even for non-textured models (e.g., floor with no base texture
     // but lightmap in textureList[2] from lightmapmanager)
     if (u_has_lightmap > 0) {
-        vec2 lm_uv = (u_has_texcoord2 > 0) ? v_texcoord2 : v_texcoord;
-        vec4 lm_sample = texture(u_lightmap_tex, lm_uv);
+        vec4 lm_sample = texture(u_lightmap_tex, v_texcoord2);
         float intensity = u_lightmap_intensity;
         if (u_has_lightmap == 1) {
             result *= mix(vec3(1.0), lm_sample.rgb, intensity);
@@ -742,6 +805,8 @@ void main() {
             result += lm_sample.rgb * intensity;
         }
     }
+
+    if (!lightmap_only && vertex_lit) result += v_lit_spec;
 
     // Reflection / environment map on an untextured surface — e.g. tinted glass:
     // material diffuse colour with a sphere-mapped sky reflection mixed in at the
@@ -808,6 +873,7 @@ void main() {
             u_light_dir: u("u_light_dir[0]"),
             u_light_spot_angle: u("u_light_spot_angle[0]"),
             u_light_spot_exp: u("u_light_spot_exp[0]"),
+            u_light_range: u("u_light_range[0]"),
             u_camera_pos: u("u_camera_pos"),
             u_global_ambient: u("u_global_ambient"),
             u_fog_enabled: u("u_fog_enabled"),
@@ -1145,7 +1211,7 @@ void main() {
         gl.bind_renderbuffer(WebGl2RenderingContext::RENDERBUFFER, Some(&depth_rb));
         gl.renderbuffer_storage(
             WebGl2RenderingContext::RENDERBUFFER,
-            WebGl2RenderingContext::DEPTH_COMPONENT16,
+            WebGl2RenderingContext::DEPTH_COMPONENT24,
             width as i32,
             height as i32,
         );
@@ -3793,7 +3859,7 @@ void main() {
         gl.framebuffer_texture_2d(WebGl2RenderingContext::FRAMEBUFFER, WebGl2RenderingContext::COLOR_ATTACHMENT0, WebGl2RenderingContext::TEXTURE_2D, Some(&tex), 0);
 
         gl.bind_renderbuffer(WebGl2RenderingContext::RENDERBUFFER, Some(&depth));
-        gl.renderbuffer_storage(WebGl2RenderingContext::RENDERBUFFER, WebGl2RenderingContext::DEPTH_COMPONENT16, width as i32, height as i32);
+        gl.renderbuffer_storage(WebGl2RenderingContext::RENDERBUFFER, WebGl2RenderingContext::DEPTH_COMPONENT24, width as i32, height as i32);
         gl.framebuffer_renderbuffer(WebGl2RenderingContext::FRAMEBUFFER, WebGl2RenderingContext::DEPTH_ATTACHMENT, WebGl2RenderingContext::RENDERBUFFER, Some(&depth));
 
         gl.bind_framebuffer(WebGl2RenderingContext::FRAMEBUFFER, None);
@@ -4056,6 +4122,12 @@ void main() {
                     continue;
                 }
 
+                // #blend (IFX_INTERPOLATE) lays the layer over what is below it by its own
+                // alpha or by blendConstant. Lightmap-only layers stay multiplied.
+                let interpolate = layer.blend_func == 3 && !(lower.contains("lightmap")
+                    && !lower.contains("shadow") && layer_idx > 0
+                    && layers[..layer_idx].iter().all(|prev| prev.name.is_empty()));
+
                 // IFX blend func (IFXEnums.h): 0 = IFX_SELECT_ARG0, 1 = IFX_ADD,
                 // 2 = IFX_MODULATE (out = tex * incoming), 3 = IFX_INTERPOLATE.
                 // Mapped to our extra-layer modes below (1 = multiply, 2 = add).
@@ -4075,8 +4147,8 @@ void main() {
 
                 result.extra_layers.push(TextureLayerBinding {
                     tex,
-                    blend,
-                    intensity: layer.intensity,
+                    blend: if interpolate && blend == 1 { if layer.blend_src == 0 { 4 } else { 3 } } else { blend },
+                    intensity: if interpolate && blend == 1 && layer.blend_src != 0 { layer.blend_const } else { layer.intensity },
                     wrap: (layer.repeat_s, layer.repeat_t),
                 });
             }
@@ -4087,6 +4159,12 @@ void main() {
         // the non-textured material path plus the extra lightmap layer.
 
         result
+    }
+
+    /// Baked light/shadow layers clamp; a #blend layer follows its own repeat flag.
+    fn extra_layer_wrap(layer: &TextureLayerBinding) -> (i32, i32) {
+        let w = |r: u8| (if r != 0 && layer.blend >= 3 { WebGl2RenderingContext::REPEAT } else { WebGl2RenderingContext::CLAMP_TO_EDGE }) as i32;
+        (w(layer.wrap.0), w(layer.wrap.1))
     }
 
     /// Bind resolved texture layers to GPU: diffuse (unit 0), extra layers (units 1-2), specular (unit 3).
@@ -4128,8 +4206,9 @@ void main() {
             gl.bind_texture(WebGl2RenderingContext::TEXTURE_2D, Some(layer.tex));
             gl.uniform1i(shader.u_has_lightmap.as_ref(), layer.blend);
             gl.uniform1f(shader.u_lightmap_intensity.as_ref(), layer.intensity);
-            gl.tex_parameteri(WebGl2RenderingContext::TEXTURE_2D, WebGl2RenderingContext::TEXTURE_WRAP_S, WebGl2RenderingContext::CLAMP_TO_EDGE as i32);
-            gl.tex_parameteri(WebGl2RenderingContext::TEXTURE_2D, WebGl2RenderingContext::TEXTURE_WRAP_T, WebGl2RenderingContext::CLAMP_TO_EDGE as i32);
+            let (ws, wt) = Self::extra_layer_wrap(layer);
+            gl.tex_parameteri(WebGl2RenderingContext::TEXTURE_2D, WebGl2RenderingContext::TEXTURE_WRAP_S, ws);
+            gl.tex_parameteri(WebGl2RenderingContext::TEXTURE_2D, WebGl2RenderingContext::TEXTURE_WRAP_T, wt);
         } else {
             gl.uniform1i(shader.u_has_lightmap.as_ref(), 0);
         }
@@ -4140,8 +4219,9 @@ void main() {
             gl.bind_texture(WebGl2RenderingContext::TEXTURE_2D, Some(layer.tex));
             gl.uniform1i(shader.u_layer2_blend.as_ref(), layer.blend);
             gl.uniform1f(shader.u_layer2_intensity.as_ref(), layer.intensity);
-            gl.tex_parameteri(WebGl2RenderingContext::TEXTURE_2D, WebGl2RenderingContext::TEXTURE_WRAP_S, WebGl2RenderingContext::CLAMP_TO_EDGE as i32);
-            gl.tex_parameteri(WebGl2RenderingContext::TEXTURE_2D, WebGl2RenderingContext::TEXTURE_WRAP_T, WebGl2RenderingContext::CLAMP_TO_EDGE as i32);
+            let (ws, wt) = Self::extra_layer_wrap(layer);
+            gl.tex_parameteri(WebGl2RenderingContext::TEXTURE_2D, WebGl2RenderingContext::TEXTURE_WRAP_S, ws);
+            gl.tex_parameteri(WebGl2RenderingContext::TEXTURE_2D, WebGl2RenderingContext::TEXTURE_WRAP_T, wt);
         } else {
             gl.uniform1i(shader.u_layer2_blend.as_ref(), 0);
         }
@@ -5240,6 +5320,7 @@ void main() {
         let mut directions = [0.0f32; 24];   // 8 * 3 (direction for spot/directional)
         let mut spot_angles = [0.0f32; 8];   // cone angle in radians
         let mut spot_exps = [0.0f32; 8];     // GL_SPOT_EXPONENT (0 = SpotDecay off, uniform)
+        let mut ranges = [0.0f32; 8];        // D3D light Range (0 = none)
         let mut global_ambient = [0.0f32, 0.0, 0.0];
         let mut num_lights = 0i32;
 
@@ -5288,13 +5369,17 @@ void main() {
             // Sort lights: ambient first (handled separately), then directional, then point/spot.
             // This ensures important scene lights (SunLight, KeyLight) aren't pushed out by
             // weapon/effect point lights that may not even be in the world.
+            // Within a type, in the order they entered the world, as IFX keeps them.
+            let entry_seq = |l: &W3dLight| runtime_state
+                .and_then(|rs| rs.world_entry_seq.get(&l.name).copied())
+                .unwrap_or(0);
             let mut sorted_lights: Vec<&W3dLight> = scene.lights.iter().collect();
-            sorted_lights.sort_by_key(|l| match l.light_type {
+            sorted_lights.sort_by_key(|l| (match l.light_type {
                 W3dLightType::Ambient => 0,
                 W3dLightType::Directional => 1,
                 W3dLightType::Spot => 2,
                 W3dLightType::Point => 3,
-            });
+            }, entry_seq(l)));
 
             for light in &sorted_lights {
                 if !light.enabled {
@@ -5352,6 +5437,12 @@ void main() {
                 // Ensure attenuation sum > 0 (prevent division by zero)
                 if attenuations[li * 3] + attenuations[li * 3 + 1] + attenuations[li * 3 + 2] < 0.001 {
                     attenuations[li * 3] = 1.0; // default constant = 1
+                }
+                // Shockwave's D3D renderer cuts point/spot lights off at a Range,
+                // traced from the projector: maxChannel(color) * sqrt((10 - c) / q).
+                let (c, l, q) = (light.attenuation[0], light.attenuation[1], light.attenuation[2]);
+                if (lt == 2 || lt == 3) && q > 0.0 && l == 0.0 && c < 10.0 {
+                    ranges[li] = light.color[0].max(light.color[1]).max(light.color[2]) * ((10.0 - c) / q).sqrt();
                 }
 
                 // Spot angle (degrees → radians)
@@ -5417,6 +5508,7 @@ void main() {
         gl.uniform3fv_with_f32_array(shader.u_light_dir.as_ref(), &directions[..n * 3]);
         gl.uniform1fv_with_f32_array(shader.u_light_spot_angle.as_ref(), &spot_angles[..n]);
         gl.uniform1fv_with_f32_array(shader.u_light_spot_exp.as_ref(), &spot_exps[..n]);
+        gl.uniform1fv_with_f32_array(shader.u_light_range.as_ref(), &ranges[..n]);
         gl.uniform3f(shader.u_global_ambient.as_ref(), global_ambient[0], global_ambient[1], global_ambient[2]);
     }
 

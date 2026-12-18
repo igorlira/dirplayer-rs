@@ -2358,7 +2358,8 @@ impl TextMemberHandlers {
                 |player| value.string_value(),
                 |cast_member, value| {
                     let text_member = cast_member.member_type.as_text_mut().unwrap();
-                    let new_text = value?.trim_end_matches('\0').to_string();
+                    // Director keeps line breaks as a lone CR, so CRLF text (a Windows .ini) splits on RETURN.
+                    let new_text = value?.trim_end_matches('\0').replace("\r\n", "\r");
 
                     let old_color = text_member.html_styled_spans.first()
                         .and_then(|s| s.style.color)

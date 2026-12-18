@@ -1169,6 +1169,17 @@ impl Shockwave3dMember {
         self.parsed_scene.as_mut().map(|rc| std::rc::Rc::make_mut(rc))
     }
 
+    /// Take `name` off the detached list; if it was out of the world, note when it came back.
+    pub fn reenter_world(&mut self, name: Symbol) {
+        let rs = &mut self.runtime_state;
+        let was_out = rs.detached_nodes.remove(&name) || self.parsed_scene.as_ref()
+            .map_or(false, |sc| sc.nodes.iter().any(|n| n.name == name && n.parent_name.is_empty()));
+        if was_out {
+            rs.world_entry_counter += 1;
+            rs.world_entry_seq.insert(name, rs.world_entry_counter);
+        }
+    }
+
     /// Load `model_name`'s authored keyframe motion into its keyframePlayer if the
     /// player has nothing loaded yet.
     ///
@@ -1439,6 +1450,11 @@ pub struct Shockwave3dRuntimeState {
 
     // ─── Detached nodes (parent set to VOID) ───
     pub detached_nodes: std::collections::HashSet<Symbol>,
+
+    /// When each node last came back into the world (running count). IFX lists
+    /// lights in the order they entered the world; the renderer sorts by this.
+    pub world_entry_seq: std::collections::HashMap<Symbol, u64>,
+    pub world_entry_counter: u64,
 
     /// Manual per-bone LOCAL transform overrides from `bonesPlayer.bone[i].transform = t`.
     /// Keyed by "modelname:boneindex" (lowercase). The skeleton build substitutes these
