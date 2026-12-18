@@ -6362,12 +6362,13 @@ impl CastMember {
                         sample_size: sound_chunk.bits_per_sample(),
                         channels: sound_chunk.channels(),
                         sample_count: sound_chunk.sample_count(),
-                        duration: if sound_chunk.sample_rate() > 0 {
+                        duration: if sound_chunk.sample_count() > 1 && sound_chunk.sample_rate() > 0 {
                             (sound_chunk.sample_count() as f32 / sound_chunk.sample_rate() as f32
                                 * 1000.0)
                                 .round() as u32
                         } else {
-                            0
+                            // SWA/MP3 members carry no real sample count.
+                            super::handlers::datum_handlers::sound_channel::SoundChannel::mp3_duration_ms(&sound_chunk.data()).unwrap_or(0)
                         },
                         loop_enabled: chunk
                             .member_info

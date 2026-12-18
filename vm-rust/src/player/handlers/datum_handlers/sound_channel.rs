@@ -400,6 +400,10 @@ impl SoundChannelDatumHandlers {
         debug!("🎵 handle_play_member() - Playing member directly");
 
         let channel_rc = Self::get_sound_channel_mut(player, datum)?;
+        let loop_count = match player.get_datum(member_ref) {
+            Datum::CastMember(r) => player.movie.cast_manager.find_member_by_ref(r).and_then(|m| m.member_type.as_sound()),
+            _ => None,
+        }.map_or(1, |s| if s.info.loop_enabled { 0 } else { 1 });
 
         // Clear any playlist and play this member directly
         {
@@ -409,8 +413,9 @@ impl SoundChannelDatumHandlers {
             ch.current_segment_index = None;
             ch.stop_playback_nodes();
             
-            ch.loop_count = 1;
-            ch.loops_remaining = 1;
+            // Honor the member's loop flag, as puppetSound does.
+            ch.loop_count = loop_count;
+            ch.loops_remaining = loop_count;
         }
 
         // Use play_file to start playback
@@ -422,6 +427,12 @@ impl SoundChannelDatumHandlers {
     fn handle_play(player: &mut DirPlayer, datum: &DatumRef) -> Result<(), ScriptError> {
         let channel = Self::get_sound_channel_mut(player, datum)?;
         let mut ch = channel.borrow_mut();
+
+        // play() resumes a paused sound; with nothing queued it is a no-op.
+        if ch.status == SoundStatus::Paused || ch.playlist_segments.is_empty() {
+            ch.resume();
+            return Ok(());
+        }
 
         debug!(
             "🎬 handle_play() - Channel {} has {} items in playlist",
@@ -2281,15 +2292,6 @@ impl SoundChannel {
         mp3_bytes: Vec<u8>,
         sound_member: SoundMember,
     ) -> Result<(), JsValue> {
-        // Guard: prevent re-entrant decode/play
-        {
-            let ch = self_rc.borrow();
-            if *ch.is_decoding.borrow() {
-                warn!("⚠️ Channel {} already decoding – skipping", ch.channel_num);
-                return Ok(());
-            }
-        }
-
         // Set decoding flag and increment generation
         let my_generation = {
             let mut ch = self_rc.borrow_mut();
@@ -2437,13 +2439,14 @@ impl SoundChannel {
         debug!("🔊 Setting gain to {} (volume: {})", volume / 255.0, volume);
 
         // Create pan node if available
-        if let Ok(pan_node) = ctx.create_stereo_panner() {
+        let mp3_pan_node = ctx.create_stereo_panner().ok();
+        if let Some(ref pan_node) = mp3_pan_node {
             let pan_value = {
                 let ch = self_rc.borrow();
                 ch.pan
             };
             pan_node.pan().set_value((pan_value / 100.0) as f32);
-            let _ = source.connect_with_audio_node(&pan_node);
+            let _ = source.connect_with_audio_node(pan_node);
             let _ = pan_node.connect_with_audio_node(&gain);
         } else {
             let _ = source.connect_with_audio_node(&gain);
@@ -2576,6 +2579,7 @@ impl SoundChannel {
             let mut ch = self_rc.borrow_mut();
             ch.source_node = Some(Rc::new(source));
             ch.gain_node = Some(Rc::new(gain));
+            ch.pan_node = mp3_pan_node.map(Rc::new);
             ch.status = SoundStatus::Playing;
             ch.playback_start_context_time = ch.context_time();
             ch.elapsed_time = 0.0;
@@ -2613,6 +2617,19 @@ impl SoundChannel {
         debug!("✅ Channel {} MP3 playback started", channel_num);
 
         Ok(())
+    }
+
+    /// Length in ms of an MP3/SWA stream, summed over its frames.
+    pub(crate) fn mp3_duration_ms(data: &[u8]) -> Option<u32> {
+        let f = Self::extract_valid_mp3_frames(data)?;
+        let (mut i, mut ms) = (0, 0.0);
+        while let Some((size, rate)) = f.get(i..i + 4).and_then(|h| Self::get_mp3_frame_info(h.try_into().ok()?)) {
+            // MPEG-1 Layer III frames hold 1152 samples, MPEG-2/2.5 hold 576.
+            let samples = if (f[i + 1] >> 3) & 3 == 3 { 1152.0 } else { 576.0 };
+            ms += samples * 1000.0 / rate as f64;
+            i += size;
+        }
+        (ms > 0.0).then(|| ms.round() as u32)
     }
 
     fn get_mp3_frame_info(header: &[u8; 4]) -> Option<(usize, u32)> {
@@ -4212,11 +4229,10 @@ impl SoundChannel {
     }
 
     pub fn set_pan(&mut self, pan: f64) -> Result<(), JsValue> {
-        let clamped = pan.clamp(-1.0, 1.0);
+        self.pan = pan.clamp(-100.0, 100.0); // Lingo pan is -100..100
 
         if let Some(ref pan_node) = self.pan_node {
-            let _ = pan_node.pan().set_value(clamped as f32);
-            debug!("🎚️ Pan set to {:.2}", clamped);
+            let _ = pan_node.pan().set_value((self.pan / 100.0) as f32);
         }
 
         Ok(())
