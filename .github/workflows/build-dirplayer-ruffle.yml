@@ -1,0 +1,110 @@
+name: Build DirPlayer Ruffle
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/build-dirplayer-ruffle.yml
+  workflow_dispatch:
+    inputs:
+      ruffle_ref:
+        description: Ruffle branch, tag, or commit to build
+        required: true
+        default: dirplayer-integration
+        type: string
+      release_tag:
+        description: Release tag to update
+        required: true
+        default: dirplayer-ruffle-latest
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+  RUFFLE_REPOSITORY: chameleonxxl/ruffle
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      RUFFLE_REF: ${{ inputs.ruffle_ref || 'dirplayer-integration' }}
+      RELEASE_TAG: ${{ inputs.release_tag || 'dirplayer-ruffle-latest' }}
+      ARTIFACT_NAME: dirplayer-ruffle-latest.zip
+
+    steps:
+      - name: Checkout DirPlayer-compatible Ruffle
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: ${{ env.RUFFLE_REPOSITORY }}
+          ref: ${{ env.RUFFLE_REF }}
+          path: ruffle
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ruffle/web/package-lock.json
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Install wasm-bindgen
+        run: cargo install wasm-bindgen-cli --version 0.2.108
+
+      - name: Install wasm-opt
+        uses: sigoden/install-binary@v1
+        with:
+          repo: WebAssembly/binaryen
+          tag: version_126
+          name: wasm-opt
+
+      - name: Build selfhosted Ruffle bundle
+        working-directory: ruffle/web
+        env:
+          RUSTFLAGS: -D warnings
+          CARGO_FLAGS: --all-features
+        run: |
+          npm ci
+          npm run build --workspace=ruffle-core
+          npm run build --workspace=ruffle-selfhosted
+
+      - name: Package Ruffle artifact
+        run: |
+          set -euo pipefail
+          sha=$(git -C ruffle rev-parse HEAD)
+          mkdir -p package/ruffle
+          cp -a ruffle/web/packages/selfhosted/dist/. package/ruffle/
+          {
+            printf 'repo=%s\n' "$RUFFLE_REPOSITORY"
+            printf 'ref=%s\n' "$RUFFLE_REF"
+            printf 'sha=%s\n' "$sha"
+            printf 'built_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } > package/ruffle/BUILD-INFO.txt
+          (cd package && zip -qr "../$ARTIFACT_NAME" ruffle)
+          sha256sum "$ARTIFACT_NAME"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7.0.0
+        with:
+          name: dirplayer-ruffle
+          path: dirplayer-ruffle-latest.zip
+          if-no-files-found: error
+
+      - name: Publish rolling release asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "DirPlayer Ruffle (rolling)" \
+              --notes "Built from ${RUFFLE_REPOSITORY}:${RUFFLE_REF}."
+          gh release upload "$RELEASE_TAG" "$ARTIFACT_NAME" \
+            --repo "$GITHUB_REPOSITORY" --clobber
