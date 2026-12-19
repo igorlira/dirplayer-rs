@@ -1828,6 +1828,8 @@ impl BuiltInHandlerManager {
             // "No handler time for datum <_movie>" on its startup log line.
             Some(BuiltInSymbol::Time) => TypeHandlers::time(args),
             Some(BuiltInSymbol::KeyPressed) => Self::key_pressed(args),
+            // Function form of `the keyCode`.
+            Some(BuiltInSymbol::KeyCode) => reserve_player_mut(|player| Ok(player.alloc_datum(Datum::Int(player.keyboard_manager.key_code() as i32)))),
             // Legacy function-call forms of the modifier-key state properties (Director
             // 11.5 Scripting Dictionary: Key properties `the shiftDown` / `controlDown` /
             // `optionDown` / `commandDown`, read-only). Movies call e.g. `shiftDown()`.
@@ -2595,7 +2597,8 @@ impl BuiltInHandlerManager {
                 } else {
                     code as u16
                 };
-                let is_pressed = player
+                // Shockwave's keyPressed(50) never sees the ` key.
+                let is_pressed = key_code != 50 && player
                     .keyboard_manager
                     .down_keys
                     .iter()

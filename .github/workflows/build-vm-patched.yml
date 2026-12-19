@@ -2,18 +2,21 @@ name: Build patched vm-rust package
 
 on:
   push:
-    branches: [fix/bitmap-filename-prop, main]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: write
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
@@ -38,7 +41,7 @@ jobs:
         run: cargo test -- --skip e2e
       - name: Build vm-rust (web target, release)
         run: sh ./scripts/build-vm.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: vm-pkg
           path: |

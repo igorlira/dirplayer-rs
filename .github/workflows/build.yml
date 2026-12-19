@@ -7,6 +7,9 @@ permissions:
   contents: write
   statuses: write
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
 jobs:
   build-and-package:
     name: Build (${{ matrix.os-name }} - ${{ matrix.arch }})
@@ -62,7 +65,7 @@ jobs:
 
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: recursive
           fetch-depth: 0
@@ -84,9 +87,9 @@ jobs:
         shell: bash
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - name: Install Native Wasm Optimizer (Binaryen)
@@ -204,7 +207,7 @@ jobs:
         shell: bash
 
       - name: Upload Artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dirplayer-builds-${{ matrix.os-name }}-${{ matrix.arch }}
           path: final-artifacts/*
@@ -218,14 +221,14 @@ jobs:
     environment: create-release
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Read project version
         id: version
         run: echo "value=$(node -p "require('./package.json').version")" >> $GITHUB_OUTPUT
 
       - name: Download All Artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: dirplayer-builds-*
           path: release-artifacts
@@ -242,7 +245,7 @@ jobs:
         shell: bash
 
       - name: Create GitHub Release Draft
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ steps.version.outputs.value }}
           name: "DirPlayer v${{ steps.version.outputs.value }}"

@@ -1195,6 +1195,17 @@ impl Shockwave3dMember {
         self.parsed_scene.as_mut().map(|rc| std::rc::Rc::make_mut(rc))
     }
 
+    /// Take `name` off the detached list; if it was out of the world, note when it came back.
+    pub fn reenter_world(&mut self, name: Symbol) {
+        let rs = &mut self.runtime_state;
+        let was_out = rs.detached_nodes.remove(&name) || self.parsed_scene.as_ref()
+            .map_or(false, |sc| sc.nodes.iter().any(|n| n.name == name && n.parent_name.is_empty()));
+        if was_out {
+            rs.world_entry_counter += 1;
+            rs.world_entry_seq.insert(name, rs.world_entry_counter);
+        }
+    }
+
     /// Load `model_name`'s authored keyframe motion into its keyframePlayer if the
     /// player has nothing loaded yet.
     ///
@@ -1465,6 +1476,11 @@ pub struct Shockwave3dRuntimeState {
 
     // ─── Detached nodes (parent set to VOID) ───
     pub detached_nodes: std::collections::HashSet<Symbol>,
+
+    /// When each node last came back into the world (running count). IFX lists
+    /// lights in the order they entered the world; the renderer sorts by this.
+    pub world_entry_seq: std::collections::HashMap<Symbol, u64>,
+    pub world_entry_counter: u64,
 
     /// Manual per-bone LOCAL transform overrides from `bonesPlayer.bone[i].transform = t`.
     /// Keyed by "modelname:boneindex" (lowercase). The skeleton build substitutes these
@@ -6382,12 +6398,13 @@ impl CastMember {
                         sample_size: sound_chunk.bits_per_sample(),
                         channels: sound_chunk.channels(),
                         sample_count: sound_chunk.sample_count(),
-                        duration: if sound_chunk.sample_rate() > 0 {
+                        duration: if sound_chunk.sample_count() > 1 && sound_chunk.sample_rate() > 0 {
                             (sound_chunk.sample_count() as f32 / sound_chunk.sample_rate() as f32
                                 * 1000.0)
                                 .round() as u32
                         } else {
-                            0
+                            // SWA/MP3 members carry no real sample count.
+                            super::handlers::datum_handlers::sound_channel::SoundChannel::mp3_duration_ms(&sound_chunk.data()).unwrap_or(0)
                         },
                         loop_enabled: chunk
                             .member_info
