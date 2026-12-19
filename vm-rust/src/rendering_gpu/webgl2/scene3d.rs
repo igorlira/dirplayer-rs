@@ -502,6 +502,7 @@ uniform float u_opacity;
 uniform float u_alpha_threshold;
 uniform sampler2D u_diffuse_tex;
 uniform int u_has_texture;
+uniform int u_flat_shading;
 uniform int u_texture_unlit;   // 1 = #replace first layer: show texture as-is (unlit)
 uniform sampler2D u_lightmap_tex;
 uniform int u_has_lightmap;       // blend mode: 0=none, 1=multiply, 2=add, 3=replace, 4=decal
