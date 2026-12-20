@@ -481,6 +481,15 @@ impl HavokPhysicsMemberHandlers {
             // Now allocate datums (requires mutable player, no longer borrowing havok)
             let mut collision_cbs = Vec::new();
             for (handler, instance, ba, bb, pt, nm, nrv) in raw_collisions {
+                if handler.as_str().eq_ignore_ascii_case("OnPlayerVehicleCollision")
+                    && (ba.eq_ignore_ascii_case("veh_chassis_1")
+                        || bb.eq_ignore_ascii_case("veh_chassis_1"))
+                {
+                    crate::utils::log_i(&format!(
+                        "[DIRPLAYER-DIAG] collision handler={} bodies=({}, {}) point={:?} normal={:?} normal_rel_vel={}",
+                        handler.as_str(), ba, bb, pt, nm, nrv
+                    ));
+                }
                 // Match the Havok Xtra collision-callback signature
                 // `(bodyNameA, bodyNameB, contactPoint, contactNormal, nrv)`:
                 // cd[3]/cd[4] are VECTORS and cd[5] is the impact speed. (The old

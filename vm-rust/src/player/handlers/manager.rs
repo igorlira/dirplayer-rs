@@ -539,6 +539,11 @@ impl BuiltInHandlerManager {
                 parts.join(" ")
             };
             
+            if output.starts_with("SPECIAL RESETTOTRACK on safepoint ")
+                || output.starts_with("reset on ")
+            {
+                crate::utils::log_i(&format!("[DIRPLAYER-DIAG] Lingo {}", output));
+            }
             trace_output(player, &format!("-- {}", output));
             Ok(())
         })?;
