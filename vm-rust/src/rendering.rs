@@ -4192,7 +4192,94 @@ pub fn player_set_renderer_backend(backend: &str) -> Result<(), JsValue> {
     Ok(())
 }
 
-fn request_animation_frame(f: &Closure<dyn FnMut()>) {
+/// Schedule stage draws on the browser's monotonic animation timeline. Using
+/// the actual time of the last callback as the next period's origin loses a
+/// refresh whenever two nominally 60 Hz intervals span just under 33 ms.
+#[derive(Default)]
+struct StagePacer {
+    fps: u32,
+    next_ms: f64,
+}
+
+impl StagePacer {
+    fn due(&mut self, now_ms: f64, fps: u32) -> bool {
+        // Allow for timestamp rounding at refresh boundaries.
+        const SLOP_MS: f64 = 1.0;
+        let period = 1000.0 / f64::from(fps);
+        if fps != self.fps || now_ms >= self.next_ms + period {
+            // First callback, tempo change, or a missed frame (e.g. tab
+            // resumption). Draw once and discard any backlog.
+            self.fps = fps;
+            self.next_ms = now_ms + period;
+        } else if now_ms + SLOP_MS >= self.next_ms {
+            // Track small differences between the refresh and movie clocks.
+            // Otherwise rounding near a drifting deadline alternates between
+            // one and three refreshes for a 30 fps movie. Smooth only close
+            // matches, preserving fractional cadence (e.g. 24 fps at 60 Hz).
+            let error = now_ms - self.next_ms;
+            if error.abs() <= SLOP_MS {
+                let limit = period * 0.0015;
+                self.next_ms += (error / 8.0).clamp(-limit, limit);
+            }
+            self.next_ms += period;
+        } else {
+            return false;
+        }
+        true
+    }
+}
+
+#[cfg(test)]
+mod stage_pacer_tests {
+    use super::StagePacer;
+
+    #[test]
+    fn thirty_fps_uses_alternate_refreshes_despite_timestamp_rounding() {
+        let mut pacer = StagePacer::default();
+        for i in 0..600 {
+            let jitter = [0.35, 0.0, -0.35, 0.0][i % 4];
+            let now = i as f64 * (1000.0 / 60.0) + jitter;
+            assert_eq!(pacer.due(now, 30), i % 2 == 0, "refresh {i}");
+        }
+    }
+
+    #[test]
+    fn a_slight_refresh_clock_offset_does_not_cause_long_short_pairs() {
+        // Animation timestamps rounded to 0.1 ms drift across a fixed
+        // deadline when the display clock runs even slightly fast.
+        for hz in [59.94, 60.003, 60.06] {
+            let mut pacer = StagePacer::default();
+            for i in 0..3600 {
+                let now = (f64::from(i) * 10000.0 / hz).round() / 10.0;
+                assert_eq!(pacer.due(now, 30), i % 2 == 0, "{hz} Hz, refresh {i}");
+            }
+        }
+    }
+
+    #[test]
+    fn fractional_periods_keep_the_movie_rate_up_to_the_refresh_ceiling() {
+        for fps in [24, 30, 35, 60, 120] {
+            let mut pacer = StagePacer::default();
+            let draws = (0..600)
+                .filter(|i| pacer.due(f64::from(*i) * (1000.0 / 60.0), fps))
+                .count();
+            assert_eq!(draws, fps.min(60) as usize * 10);
+        }
+    }
+
+    #[test]
+    fn a_long_pause_or_tempo_change_starts_a_new_period() {
+        let mut pacer = StagePacer::default();
+        assert!(pacer.due(0.0, 30));
+        assert!(pacer.due(259.0, 30));
+        assert!(!pacer.due(275.0, 30));
+        assert!(pacer.due(292.0, 30));
+        assert!(pacer.due(309.0, 60));
+        assert!(pacer.due(325.0, 60));
+    }
+}
+
+fn request_animation_frame(f: &Closure<dyn FnMut(f64)>) {
     web_sys::window()
         .unwrap()
         .request_animation_frame(f.as_ref().unchecked_ref())
@@ -4203,8 +4290,8 @@ async fn run_draw_loop() {
     let rc = Rc::new(RefCell::new(None));
     let rc_clone = rc.clone();
 
-    let mut last_frame_ms = 0;
-    let cb = Closure::<dyn FnMut()>::new(move || {
+    let mut pacer = StagePacer::default();
+    let cb = Closure::<dyn FnMut(f64)>::new(move |timestamp_ms| {
         // Player may be momentarily None while a test harness tears down the
         // old player before allocating the new one. Skip drawing instead of
         // panicking — the next rAF will pick it back up.
@@ -4242,9 +4329,9 @@ async fn run_draw_loop() {
         const MAX_DRAW_FPS: u32 = 240;
         let draw_fps = player.current_frame_tempo.clamp(MIN_DRAW_FPS, MAX_DRAW_FPS);
 
-        let frame_interval = 1000 / draw_fps as i64;
-        if chrono::Utc::now().timestamp_millis() - last_frame_ms >= frame_interval {
-            last_frame_ms = chrono::Utc::now().timestamp_millis();
+        if pacer.due(timestamp_ms, draw_fps) {
+            // Explicit updateStage and input-driven draws still use wall time.
+            let frame_interval = 1000 / draw_fps as i64;
             let skip_stage = should_skip_stage_draw();
             with_renderer_mut(|renderer_lock| {
                 if let Some(renderer) = renderer_lock {

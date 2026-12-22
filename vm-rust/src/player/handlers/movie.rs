@@ -1256,12 +1256,8 @@ impl MovieHandlers {
 
         player_wait_available().await;
 
-        // Skip mid-frame render for performance. Director renders once per
-        // frame after enterFrame. The post-enterFrame render below captures
-        // the final visual state. If a game needs mid-frame visibility,
-        // it can call updateStage() explicitly from prepareFrame.
-        // crate::rendering::draw_frame_immediate();
-
+        // Let enterFrame finish updating the stage before the next paced
+        // draw. A prepareFrame handler can request updateStage explicitly.
         reserve_player_mut(|player| {
             player.in_enter_frame = true;
         });
@@ -1280,10 +1276,11 @@ impl MovieHandlers {
             return Ok(());
         }
 
-        // enterFrame handlers are allowed to change the current visual state
-        // (camera/model transforms, tunnelDepth, etc.) without calling
-        // updateStage(), so flush one more redraw before the frame ends.
-        crate::rendering::draw_frame_immediate();
+        // enterFrame can change a camera or model without calling updateStage.
+        // Leave that draw to the paced stage loop. A synchronous draw here
+        // competes with rAF and suppresses the next scheduled presentation.
+        // Explicit updateStage and held input frames still draw synchronously.
+        reserve_player_mut(|player| player.stage_dirty = true);
 
         player_wait_available().await;
 
@@ -1338,10 +1335,9 @@ impl MovieHandlers {
             // behaviors. Without this the whole game froze the instant you
             // grabbed a snowball and only resumed on release.
             //
-            // execute_frame_update dispatches stepFrame/prepareFrame and
-            // renders; it does NOT advance the playhead, so this animates the
-            // current frame without letting the movie run on behind the
-            // blocked handler.
+            // execute_frame_update dispatches the frame handlers and marks
+            // the stage dirty without advancing the playhead. The explicit
+            // draw below can show those changes during the busy wait.
             let in_busy_wait = player.command_handler_yielding
                 || (player.in_mouse_command && player.movie.mouse_down);
             if !in_busy_wait {

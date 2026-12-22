@@ -5750,7 +5750,19 @@ impl WebGL2Renderer {
             (None, (0, 0))
         };
 
-        let rgba_data = Self::bitmap_to_rgba(bitmap, &palettes, ink, colorize, sprite_bg_color, mask_bitmap_ref.as_ref(), mask_offset, is_flash_bitmap);
+        // Ruffle supplies straight RGBA with authoritative alpha, even for
+        // background-transparent ink. Upload these bytes directly unless the
+        // sprite needs a tint or a separate mask.
+        let converted;
+        let rgba_data = if is_flash_bitmap && bitmap.use_alpha
+            && bitmap.bit_depth == 32 && bitmap.original_bit_depth == 32
+            && ink != 9 && !matches!(colorize, Some((fg, bg, ..)) if fg || bg)
+        {
+            bitmap.data.as_slice()
+        } else {
+            converted = Self::bitmap_to_rgba(bitmap, &palettes, ink, colorize, sprite_bg_color, mask_bitmap_ref.as_ref(), mask_offset, is_flash_bitmap);
+            converted.as_slice()
+        };
 
         // Validate data size
         let expected_size = (width * height * 4) as usize;
@@ -5773,7 +5785,7 @@ impl WebGL2Renderer {
                 &texture,
                 width,
                 height,
-                &rgba_data,
+                rgba_data,
             )
             .ok()?;
 
