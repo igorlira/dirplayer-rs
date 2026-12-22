@@ -1,3 +1,4 @@
+import { renderFlashPoster, resetFlashPosters } from './flashPosterRenderer';
 /**
  * FlashPlayerManager - Bridges Ruffle (Flash player) with dirplayer-rs
  *
@@ -2028,6 +2029,10 @@ export function initFlashBridge(): void {
   win.dirplayer_ruffleGetVariable = getVariable;
   win.dirplayer_flashInstances = instances;
   win.dirplayer_ruffleSetVariable = setVariable;
+  win.dirplayer_ruffleRenderMemberImage = (data: Uint8Array, width: number, height: number, frame: number, sourceBaseUrl = document.baseURI) => {
+    if (isFlashDisabled()) return Promise.reject(new Error('Flash image extraction is disabled by the host'));
+    return renderFlashPoster(data, width, height, frame, loadRuffle, sourceBaseUrl);
+  };
   win.dirplayer_ruffleCallFunction = callFunction;
   win.dirplayer_ruffleGoToFrame = goToFrame;
   win.dirplayer_ruffleGoToFrameAndStop = goToFrameAndStop;
@@ -2136,6 +2141,7 @@ export function initFlashBridge(): void {
  * Destroy all Flash instances.
  */
 export function destroyAllFlashInstances(): void {
+  resetFlashPosters();
   instances.forEach((instance) => {
     if (instance.animFrameId !== null) {
       cancelAnimationFrame(instance.animFrameId);

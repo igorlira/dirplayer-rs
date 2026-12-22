@@ -1,0 +1,12 @@
+
+> app@0.8.1 test
+> react-scripts test --watchAll=false --runInBand --runTestsByPath src/services/flashPosterRenderer.test.ts src/services/flashPosterBridge.test.ts
+
+PASS src/services/flashPosterRenderer.test.ts
+PASS src/services/flashPosterBridge.test.ts
+
+Test Suites: 2 passed, 2 total
+Tests:       14 passed, 14 total
+Snapshots:   0 total
+Time:        0.74 s, estimated 1 s
+Ran all test suites within paths "src/services/flashPosterRenderer.test.ts", "src/services/flashPosterBridge.test.ts".

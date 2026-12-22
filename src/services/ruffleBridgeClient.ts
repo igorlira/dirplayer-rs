@@ -301,3 +301,9 @@ export function bridgeOnEvent(
 export function isBridgeRequired(): boolean {
   return (window as { customElements?: unknown }).customElements == null;
 }
+
+/** Read a rendered canvas in the main world; closed/isolated shadow roots cannot be read here. */
+export async function bridgeCapturePixels(playerId: string, width: number, height: number): Promise<Uint8Array> {
+  const pixels = await bridgeCall<number[]>({ method: 'capturePixels', playerId, width, height });
+  return new Uint8Array(pixels);
+}

@@ -578,8 +578,11 @@ impl CastLib {
                 number,
                 CastMemberType::Flash(FlashMember {
                     data: Vec::new(),
+                    source_url: None,
                     reg_point: (0, 0),
                     flash_info: None,
+                    poster_frame: 1,
+                    poster_image: None,
                 }),
             )),
             // `new(#movie)` creates an empty Linked Movie member; the script

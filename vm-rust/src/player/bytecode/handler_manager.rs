@@ -285,6 +285,7 @@ impl StaticBytecodeHandlerManager {
             OpCode::ObjCallV4 => true,
             OpCode::LocalCall => true,
             OpCode::SetObjProp => true,
+            OpCode::GetObjProp | OpCode::GetChainedProp => true,
             OpCode::TellCall => true,
             _ => false,
         }
@@ -302,6 +303,8 @@ impl StaticBytecodeHandlerManager {
             OpCode::ObjCallV4 => FlowControlBytecodeHandler::obj_call_v4(&ctx).await,
             OpCode::LocalCall => FlowControlBytecodeHandler::local_call(&ctx).await,
             OpCode::SetObjProp => GetSetBytecodeHandler::set_obj_prop(&ctx).await,
+            OpCode::GetObjProp => GetSetBytecodeHandler::get_obj_prop_async(&ctx).await,
+            OpCode::GetChainedProp => GetSetBytecodeHandler::get_chained_prop_async(&ctx).await,
             OpCode::TellCall => FlowControlBytecodeHandler::tell_call(&ctx).await,
             _ => {
                 let prim = num::ToPrimitive::to_u16(&opcode).unwrap();
@@ -358,6 +361,12 @@ pub fn try_execute_opcode_sync(
     opcode: OpCode,
     ctx: &BytecodeHandlerContext,
 ) -> Option<Result<HandlerExecutionResult, ScriptError>> {
+    // Keep ordinary property reads on the hot synchronous path. Only an
+    // uncached Flash thumbnail has to yield while the browser paints pixels.
+    if matches!(opcode, OpCode::GetObjProp | OpCode::GetChainedProp)
+        && !GetSetBytecodeHandler::obj_prop_needs_prepare(ctx) {
+        return Some(StaticBytecodeHandlerManager::call_sync_handler(opcode, ctx));
+    }
     if StaticBytecodeHandlerManager::has_async_handler(&opcode) {
         None
     } else {

@@ -1719,7 +1719,7 @@ pub async fn eval_lingo_expr_ast_runtime(expr: &LingoExpr) -> Result<DatumRef, S
         }
         LingoExpr::ObjProp(obj_expr, prop_name) => {
             let obj_datum = Box::pin(eval_lingo_expr_ast_runtime(obj_expr.as_ref())).await?;
-            reserve_player_mut(|player| get_obj_prop(player, &obj_datum, Symbol::from_str(prop_name)))
+            crate::player::script::get_obj_prop_async(&obj_datum, Symbol::from_str(prop_name)).await
         }
         LingoExpr::ListAccess(list_expr, index_expr) => {
             // Lingo `s.line[N]` / `s.item[N]` / `s.word[N]` is a chunk
@@ -1927,7 +1927,7 @@ pub async fn eval_lingo_expr_ast_runtime(expr: &LingoExpr) -> Result<DatumRef, S
             
             // For other cases, evaluate obj_expr and get the property
             let obj_datum = Box::pin(eval_lingo_expr_ast_runtime(obj_expr.as_ref())).await?;
-            reserve_player_mut(|player| get_obj_prop(player, &obj_datum, Symbol::from_str(prop_name)))
+            crate::player::script::get_obj_prop_async(&obj_datum, Symbol::from_str(prop_name)).await
         }
         LingoExpr::ColorLiteral(color_ref) => {
             reserve_player_mut(|player| Ok(player.alloc_datum(Datum::ColorRef(color_ref.clone()))))

@@ -1100,8 +1100,75 @@ pub struct SoundMember {
 #[derive(Clone)]
 pub struct FlashMember {
     pub data: Vec<u8>,
+    /// Actual URL of a runtime-linked SWF; embedded members use their cast URL.
+    pub source_url: Option<String>,
     pub reg_point: (i16, i16),
     pub flash_info: Option<crate::director::enums::FlashInfo>,
+    /// Thumbnail frame (Director defaults to frame 1), independent of live sprites.
+    pub poster_frame: u32,
+    pub poster_image: Option<Bitmap>,
+}
+
+/// Resolve external SWF assets against the SWF's source, or the file containing
+/// an embedded member. The host document can live in an unrelated directory.
+pub fn flash_source_base_url(player: &super::DirPlayer, member_ref: &CastMemberRef) -> String {
+    let source = player.movie.cast_manager.find_member_by_ref(member_ref)
+        .and_then(|m| m.member_type.as_flash()).and_then(|f| f.source_url.as_deref());
+    let cast_file = player.movie.cast_manager.get_cast_or_null(member_ref.cast_lib as u32)
+        .map(|cast| cast.file_name.as_str()).unwrap_or("");
+    resolve_flash_source_base(source, cast_file, player.net_manager.base_path.as_ref())
+        .map(|url| url.to_string()).unwrap_or_default()
+}
+
+fn resolve_flash_source_base(
+    source: Option<&str>, containing_file: &str, movie_base: Option<&url::Url>,
+) -> Option<url::Url> {
+    let parse = |path: &str, base: Option<&url::Url>| {
+        url::Url::parse(path).ok().filter(|u| !u.cannot_be_a_base())
+            .or_else(|| base.and_then(|b| b.join(path).ok()).filter(|u| !u.cannot_be_a_base()))
+    };
+    let containing_base = if containing_file.is_empty() { None } else {
+        parse(containing_file, movie_base).and_then(|file| file.join(".").ok())
+    }.or_else(|| movie_base.cloned());
+    source.filter(|s| !s.is_empty())
+        .and_then(|src| parse(src, containing_base.as_ref()))
+        .and_then(|file| file.join(".").ok())
+        .or(containing_base)
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod flash_source_tests {
+    use super::resolve_flash_source_base;
+    use url::Url;
+
+    #[test]
+    fn embedded_nested_movie_uses_own_folder_for_sibling_assets() {
+        let parent = Url::parse("https://archive.example/games/outer/").unwrap();
+        let base = resolve_flash_source_base(None,
+            "https://archive.example/games/outer/nested/game.dcr", Some(&parent)).unwrap();
+        assert_eq!(base.join("music.mp3").unwrap().as_str(),
+            "https://archive.example/games/outer/nested/music.mp3");
+        let external_cast = resolve_flash_source_base(None, "../casts/ui.cct", Some(&parent)).unwrap();
+        assert_eq!(external_cast.as_str(), "https://archive.example/games/casts/");
+    }
+
+    #[test]
+    fn linked_swf_source_and_absolute_asset_urls_are_preserved() {
+        let parent = Url::parse("https://archive.example/games/").unwrap();
+        let base = resolve_flash_source_base(Some("https://cdn.example/flash/sfx.swf?v=1"),
+            "https://archive.example/games/game.dcr", Some(&parent)).unwrap();
+        assert_eq!(base.join("music.mp3").unwrap().as_str(), "https://cdn.example/flash/music.mp3");
+        assert_eq!(base.join("https://other.example/song.mp3").unwrap().as_str(),
+            "https://other.example/song.mp3");
+        let relative = resolve_flash_source_base(Some("flash/sfx.swf"), "game.dcr", Some(&parent)).unwrap();
+        assert_eq!(relative.as_str(), "https://archive.example/games/flash/");
+    }
+
+    #[test]
+    fn missing_cast_metadata_uses_canonical_movie_base() {
+        let parent = Url::parse("https://archive.example/games/").unwrap();
+        assert_eq!(resolve_flash_source_base(None, "", Some(&parent)).unwrap(), parent);
+    }
 }
 
 impl FlashMember {
@@ -4234,7 +4301,7 @@ impl CastMember {
             number,
             name: chunk.member_info.as_ref().map(|x| x.name.to_owned()).unwrap_or_default(),
             comments: chunk.member_info.as_ref().map(|x| x.comments.to_owned()).unwrap_or_default(),
-            member_type: CastMemberType::Flash(FlashMember { data, reg_point, flash_info }),
+            member_type: CastMemberType::Flash(FlashMember { data, source_url: None, reg_point, flash_info, poster_frame: 1, poster_image: None }),
             color: ColorRef::PaletteIndex(255),
             bg_color: ColorRef::PaletteIndex(0),
             reg_point: (reg_point.0 as i32, reg_point.1 as i32),
@@ -5756,10 +5823,10 @@ impl CastMember {
                     bytes_opt.as_deref().unwrap_or(&[]),
                 );
                 let flash_member_type = if let Some(bytes) = bytes_opt {
-                    CastMemberType::Flash(FlashMember { data: bytes, reg_point, flash_info })
+                    CastMemberType::Flash(FlashMember { data: bytes, source_url: None, reg_point, flash_info, poster_frame: 1, poster_image: None })
                 } else {
                     warn!("Flash cast member has no data chunk or it is invalid.");
-                    CastMemberType::Flash(FlashMember { data: vec![], reg_point, flash_info })
+                    CastMemberType::Flash(FlashMember { data: vec![], source_url: None, reg_point, flash_info, poster_frame: 1, poster_image: None })
                 };
                 // Early-return a full CastMember so the computed reg point lands
                 // on CastMember.reg_point too — `member.regPoint` reads that
@@ -5970,8 +6037,11 @@ impl CastMember {
                         comments: chunk.member_info.as_ref().map(|x| x.comments.to_owned()).unwrap_or_default(),
                         member_type: CastMemberType::Flash(FlashMember {
                             data: vec![],
+                            source_url: None,
                             reg_point,
                             flash_info,
+                            poster_frame: 1,
+                            poster_image: None,
                         }),
                         color: ColorRef::PaletteIndex(255),
                         bg_color: ColorRef::PaletteIndex(0),

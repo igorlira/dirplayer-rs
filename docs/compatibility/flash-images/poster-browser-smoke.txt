@@ -1,0 +1,19 @@
+Browser tab: 2, Title: "Flash poster regression", URL: "http://127.0.0.1:3101/".
+0 AXWebArea Flash poster regression, URL: 127.0.0.1:3101/
+	1 heading Flash poster regression, Value: 1
+		2 text Flash poster regression
+	3 text Self-authored SWF7 fixture. Three poster frames; a separate live player stays at frame 3.
+	4 button Capture frames, ID: run
+	9 text Frame 1: [255,0,0,255]
+Frame 2: [0,255,0,255]
+Frame 3: [0,0,255,255]
+Frame 1: [255,0,0,255]
+Independent live timeline: frame 3 unchanged
+PASS — real Ruffle canvas pixels match all frames
+	6 container live
+		7 text Independent live player:
+		8 image
+	10 container container
+		11 image
+
+The focused UI element is 4 button Capture frames, ID: run

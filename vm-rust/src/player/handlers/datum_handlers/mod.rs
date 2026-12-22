@@ -24,6 +24,7 @@ pub mod vector;
 pub mod void;
 pub mod xml;
 pub mod flash_object;
+pub mod flash_image;
 pub mod float;
 pub mod shockwave3d_object;
 pub mod transform3d;

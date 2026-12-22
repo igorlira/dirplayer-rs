@@ -182,6 +182,25 @@ impl GetSetBytecodeHandler {
         Ok(HandlerExecutionResult::Advance)
     }
 
+    pub fn obj_prop_needs_prepare(ctx: &BytecodeHandlerContext) -> bool {
+        let player = unsafe { crate::player::player_ref() };
+        let prop = ctx.get_name(player.get_ctx_current_bytecode(ctx).obj as u16);
+        let scope = player.scopes.get(ctx.scope_ref).unwrap();
+        scope.stack.last().map_or(false, |obj_ref| {
+            crate::player::script::obj_prop_needs_prepare(player, obj_ref, prop)
+        })
+    }
+
+    pub async fn get_obj_prop_async(ctx: &BytecodeHandlerContext) -> Result<HandlerExecutionResult, ScriptError> {
+        let (obj_ref, prop) = reserve_player_mut(|player| {
+            let prop = ctx.get_name(player.get_ctx_current_bytecode(ctx).obj as u16);
+            let obj_ref = player.scopes.get(ctx.scope_ref).unwrap().stack.last().unwrap().clone();
+            (obj_ref, prop)
+        });
+        crate::player::script::prepare_obj_prop(&obj_ref, prop).await?;
+        Self::get_obj_prop(ctx)
+    }
+
     pub fn get_obj_prop(
         ctx: &BytecodeHandlerContext,
     ) -> Result<HandlerExecutionResult, ScriptError> {
@@ -672,6 +691,16 @@ impl GetSetBytecodeHandler {
             scope.stack.push(result_id);
             Ok(HandlerExecutionResult::Advance)
         })
+    }
+
+    pub async fn get_chained_prop_async(ctx: &BytecodeHandlerContext) -> Result<HandlerExecutionResult, ScriptError> {
+        let (obj_ref, prop) = reserve_player_mut(|player| {
+            let prop = ctx.get_name(player.get_ctx_current_bytecode(ctx).obj as u16);
+            let obj_ref = player.scopes.get(ctx.scope_ref).unwrap().stack.last().unwrap().clone();
+            (obj_ref, prop)
+        });
+        crate::player::script::prepare_obj_prop(&obj_ref, prop).await?;
+        Self::get_chained_prop(ctx)
     }
 
     pub fn get_chained_prop(
