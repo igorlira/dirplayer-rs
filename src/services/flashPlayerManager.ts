@@ -740,6 +740,7 @@ export async function createFlashInstance(
   height: number,
   pausedAtStart: boolean = false,
   assertedFrame: number = -1,
+  sourceBaseUrl?: string,
 ): Promise<void> {
   const key = instanceKey(spriteNum);
 
@@ -879,6 +880,9 @@ export async function createFlashInstance(
   // method calls like `.ruffle().load(...)` can't cross worlds.
   const loadConfig = {
     data: actualSwfData,
+    // Embedded SWFs have no fetch URL of their own. Resolve their relative
+    // media against the Director movie/cast source, not the host web page.
+    ...(sourceBaseUrl ? { base: sourceBaseUrl } : {}),
     allowScriptAccess: true,
     openUrlMode: 'deny',
     // Always autoplay. Tried gating this on `pausedAtStart` (so the

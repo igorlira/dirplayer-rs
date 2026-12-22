@@ -23,6 +23,7 @@ pub mod datum_operations;
 pub mod datum_ref;
 pub mod debug;
 pub mod eval;
+pub(crate) mod flash_media;
 pub mod events;
 pub mod font;
 pub mod geometry;
@@ -1014,6 +1015,7 @@ impl DirPlayer {
                                 h,
                                 paused_at_start,
                                 asserted_frame,
+                                &crate::player::flash_media::embedded_base(self, member_ref),
                             );
                             self.flash_sprite_loaded.insert(dispatch_key);
                         }
