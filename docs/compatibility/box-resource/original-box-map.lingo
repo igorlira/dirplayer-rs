@@ -1,0 +1,125 @@
+global pW, pB, pM
+set the traceLogFile to the applicationPath & 'box-native-map.log'
+put 'BOX NATIVE MAP START'
+pW = new(#shockwave3d)
+pB=pW.newModelResource('allbox',#box,#front)
+pB.width=50
+pB.height=30
+pB.length=70
+pM=pW.newModel('allboxM',pB)
+pM.addModifier(#meshDeform)
+put ['ALL POSITIONS',pM.meshDeform.mesh[1].vertexList]
+put ['ALL UV',pM.meshDeform.mesh[1].textureLayer[1].textureCoordinateList]
+put ['ALL NORMALS',pM.meshDeform.mesh[1].normalList]
+put ['ALL FACES FIRST TWO',pM.meshDeform.mesh[1].face[1],pM.meshDeform.mesh[1].face[2]]
+pB=pW.newModelResource('topbox',#box,#front)
+pB.width=50
+pB.height=30
+pB.length=70
+pB.heightVertices=3
+pB.widthVertices=5
+pB.lengthVertices=4
+pB.top=1
+pB.bottom=0
+pB.front=0
+pB.back=0
+pB.left=0
+pB.right=0
+pM=pW.newModel('topboxM',pB)
+pM.addModifier(#meshDeform)
+put ['TOP COUNTS',pB.heightVertices,pB.widthVertices,pB.lengthVertices,pM.meshDeform.mesh[1].vertexList.count]
+put ['TOP POSITIONS',pM.meshDeform.mesh[1].vertexList]
+put ['TOP UV',pM.meshDeform.mesh[1].textureLayer[1].textureCoordinateList]
+pB=pW.newModelResource('bottombox',#box,#front)
+pB.width=50
+pB.height=30
+pB.length=70
+pB.heightVertices=3
+pB.widthVertices=5
+pB.lengthVertices=4
+pB.top=0
+pB.bottom=1
+pB.front=0
+pB.back=0
+pB.left=0
+pB.right=0
+pM=pW.newModel('bottomboxM',pB)
+pM.addModifier(#meshDeform)
+put ['BOTTOM COUNTS',pB.heightVertices,pB.widthVertices,pB.lengthVertices,pM.meshDeform.mesh[1].vertexList.count]
+put ['BOTTOM POSITIONS',pM.meshDeform.mesh[1].vertexList]
+put ['BOTTOM UV',pM.meshDeform.mesh[1].textureLayer[1].textureCoordinateList]
+pB=pW.newModelResource('frontbox',#box,#front)
+pB.width=50
+pB.height=30
+pB.length=70
+pB.heightVertices=3
+pB.widthVertices=5
+pB.lengthVertices=4
+pB.top=0
+pB.bottom=0
+pB.front=1
+pB.back=0
+pB.left=0
+pB.right=0
+pM=pW.newModel('frontboxM',pB)
+pM.addModifier(#meshDeform)
+put ['FRONT COUNTS',pB.heightVertices,pB.widthVertices,pB.lengthVertices,pM.meshDeform.mesh[1].vertexList.count]
+put ['FRONT POSITIONS',pM.meshDeform.mesh[1].vertexList]
+put ['FRONT UV',pM.meshDeform.mesh[1].textureLayer[1].textureCoordinateList]
+pB=pW.newModelResource('backbox',#box,#front)
+pB.width=50
+pB.height=30
+pB.length=70
+pB.heightVertices=3
+pB.widthVertices=5
+pB.lengthVertices=4
+pB.top=0
+pB.bottom=0
+pB.front=0
+pB.back=1
+pB.left=0
+pB.right=0
+pM=pW.newModel('backboxM',pB)
+pM.addModifier(#meshDeform)
+put ['BACK COUNTS',pB.heightVertices,pB.widthVertices,pB.lengthVertices,pM.meshDeform.mesh[1].vertexList.count]
+put ['BACK POSITIONS',pM.meshDeform.mesh[1].vertexList]
+put ['BACK UV',pM.meshDeform.mesh[1].textureLayer[1].textureCoordinateList]
+pB=pW.newModelResource('leftbox',#box,#front)
+pB.width=50
+pB.height=30
+pB.length=70
+pB.heightVertices=3
+pB.widthVertices=5
+pB.lengthVertices=4
+pB.top=0
+pB.bottom=0
+pB.front=0
+pB.back=0
+pB.left=1
+pB.right=0
+pM=pW.newModel('leftboxM',pB)
+pM.addModifier(#meshDeform)
+put ['LEFT COUNTS',pB.heightVertices,pB.widthVertices,pB.lengthVertices,pM.meshDeform.mesh[1].vertexList.count]
+put ['LEFT POSITIONS',pM.meshDeform.mesh[1].vertexList]
+put ['LEFT UV',pM.meshDeform.mesh[1].textureLayer[1].textureCoordinateList]
+pB=pW.newModelResource('rightbox',#box,#front)
+pB.width=50
+pB.height=30
+pB.length=70
+pB.heightVertices=3
+pB.widthVertices=5
+pB.lengthVertices=4
+pB.top=0
+pB.bottom=0
+pB.front=0
+pB.back=0
+pB.left=0
+pB.right=1
+pM=pW.newModel('rightboxM',pB)
+pM.addModifier(#meshDeform)
+put ['RIGHT COUNTS',pB.heightVertices,pB.widthVertices,pB.lengthVertices,pM.meshDeform.mesh[1].vertexList.count]
+put ['RIGHT POSITIONS',pM.meshDeform.mesh[1].vertexList]
+put ['RIGHT UV',pM.meshDeform.mesh[1].textureLayer[1].textureCoordinateList]
+put 'BOX NATIVE MAP END'
+set the traceLogFile to EMPTY
+quit

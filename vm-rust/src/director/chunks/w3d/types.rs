@@ -428,6 +428,7 @@ pub struct ModelResourceInfo {
     pub primitive_length: f32,
     pub primitive_height: f32,
     pub primitive_radius: f32,
+    pub primitive_box: super::runtime_box::BoxPrimitiveSettings,
     /// #cylinder taper + tessellation. primitive_radius is the bottom radius;
     /// primitive_top_radius the top. primitive_resolution is the radial segment
     /// count (0 = use a sensible default).
@@ -461,6 +462,40 @@ pub struct ClodDecodedMesh {
     pub specular_colors: Vec<[f32; 4]>,
     pub bone_indices: Vec<Vec<u32>>,
     pub bone_weights: Vec<Vec<f32>>,
+}
+
+impl ClodDecodedMesh {
+    pub fn new_box(
+        name: Symbol,
+        width: f32,
+        height: f32,
+        length: f32,
+        settings: &super::runtime_box::BoxPrimitiveSettings,
+        facing: &str,
+    ) -> Vec<Self> {
+        let front = !facing.eq_ignore_ascii_case("back");
+        let back = facing.eq_ignore_ascii_case("back") || facing.eq_ignore_ascii_case("both");
+        super::runtime_box::generate_box(width, height, length, settings)
+            .into_iter()
+            .flat_map(|geometry| {
+                let back_geometry = if back {
+                    Some(geometry.back_face())
+                } else {
+                    None
+                };
+                let front_geometry = if front { Some(geometry) } else { None };
+                front_geometry.into_iter().chain(back_geometry)
+            })
+            .map(|geometry| Self {
+                name,
+                positions: geometry.positions,
+                normals: geometry.normals,
+                tex_coords: vec![geometry.tex_coords],
+                faces: geometry.faces,
+                ..Default::default()
+            })
+            .collect()
+    }
 }
 
 #[derive(Clone, Debug)]

@@ -1,0 +1,81 @@
+global pW,pB,pM,pProbeMeshIndex
+set the traceLogFile to the applicationPath & 'box-native-facing.log'
+put 'BOX NATIVE FACES START'
+pW=new(#shockwave3d)
+pB=pW.newModelResource('allbox',#box,#front)
+pB.width=50
+pB.height=30
+pB.length=70
+pM=pW.newModel('allboxM',pB)
+pM.addModifier(#meshDeform)
+put ['ALL MESH COUNT',pM.meshDeform.mesh.count]
+repeat with pProbeMeshIndex=1 to pM.meshDeform.mesh.count
+put ['MESH',pProbeMeshIndex,pM.meshDeform.mesh[pProbeMeshIndex].vertexList,pM.meshDeform.mesh[pProbeMeshIndex].normalList,pM.meshDeform.mesh[pProbeMeshIndex].textureLayer[1].textureCoordinateList,pM.meshDeform.mesh[pProbeMeshIndex].face[1],pM.meshDeform.mesh[pProbeMeshIndex].face[2]]
+end repeat
+pB=pW.newModelResource('fronttop',#box,#front)
+pB.width=50
+pB.height=30
+pB.length=70
+pB.heightVertices=3
+pB.widthVertices=5
+pB.lengthVertices=4
+pB.front=0
+pB.back=0
+pB.bottom=0
+pB.left=0
+pB.right=0
+pM=pW.newModel('fronttopM',pB)
+pM.addModifier(#meshDeform)
+put ['front TOP COUNTS',pM.meshDeform.mesh.count,pM.meshDeform.mesh[1].vertexList.count,pM.meshDeform.mesh[1].face.count]
+put ['front NORMALS',pM.meshDeform.mesh[1].normalList]
+put ['front UV',pM.meshDeform.mesh[1].textureLayer[1].textureCoordinateList]
+repeat with pProbeMeshIndex=1 to min(8,pM.meshDeform.mesh[1].face.count)
+put ['front FACE',pProbeMeshIndex,pM.meshDeform.mesh[1].face[pProbeMeshIndex]]
+end repeat
+pB=pW.newModelResource('backtop',#box,#back)
+pB.width=50
+pB.height=30
+pB.length=70
+pB.heightVertices=3
+pB.widthVertices=5
+pB.lengthVertices=4
+pB.front=0
+pB.back=0
+pB.bottom=0
+pB.left=0
+pB.right=0
+pM=pW.newModel('backtopM',pB)
+pM.addModifier(#meshDeform)
+put ['back TOP COUNTS',pM.meshDeform.mesh.count,pM.meshDeform.mesh[1].vertexList.count,pM.meshDeform.mesh[1].face.count]
+put ['back NORMALS',pM.meshDeform.mesh[1].normalList]
+put ['back UV',pM.meshDeform.mesh[1].textureLayer[1].textureCoordinateList]
+repeat with pProbeMeshIndex=1 to min(8,pM.meshDeform.mesh[1].face.count)
+put ['back FACE',pProbeMeshIndex,pM.meshDeform.mesh[1].face[pProbeMeshIndex]]
+end repeat
+pB=pW.newModelResource('bothtop',#box,#both)
+pB.width=50
+pB.height=30
+pB.length=70
+pB.heightVertices=3
+pB.widthVertices=5
+pB.lengthVertices=4
+pB.front=0
+pB.back=0
+pB.bottom=0
+pB.left=0
+pB.right=0
+pM=pW.newModel('bothtopM',pB)
+pM.addModifier(#meshDeform)
+put ['both TOP COUNTS',pM.meshDeform.mesh.count,pM.meshDeform.mesh[1].vertexList.count,pM.meshDeform.mesh[1].face.count]
+put ['both NORMALS',pM.meshDeform.mesh[1].normalList]
+put ['both UV',pM.meshDeform.mesh[1].textureLayer[1].textureCoordinateList]
+put ['BOTH MESH2 NORMALS',pM.meshDeform.mesh[2].normalList]
+put ['BOTH MESH2 POSITIONS',pM.meshDeform.mesh[2].vertexList]
+put ['BOTH MESH2 UV',pM.meshDeform.mesh[2].textureLayer[1].textureCoordinateList]
+put ['BOTH MESH2 FIRST FACES',pM.meshDeform.mesh[2].face[1],pM.meshDeform.mesh[2].face[2]]
+repeat with pProbeMeshIndex=1 to min(8,pM.meshDeform.mesh[1].face.count)
+put ['both FACE',pProbeMeshIndex,pM.meshDeform.mesh[1].face[pProbeMeshIndex]]
+end repeat
+put 'BOX NATIVE FACES END'
+set the traceLogFile to EMPTY
+quit

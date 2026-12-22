@@ -1,0 +1,27 @@
+global probeKind, probeWorld, probeResource, probeModel, probeCamera, probeImage
+set the traceLogFile to the applicationPath & 'default-texture.log'
+repeat with probeKind in [#positiveZ, #negativeY, #sphere]
+  probeWorld = new(#shockwave3d)
+  if probeKind = #sphere then
+    probeResource = probeWorld.newModelResource('sample', #sphere, #front)
+    probeResource.radius = 90
+  else
+    probeResource = probeWorld.newModelResource('sample', #box)
+    probeResource.width = 180
+    probeResource.height = 180
+    probeResource.length = 180
+  end if
+  probeModel = probeWorld.newModel('surface', probeResource)
+  if probeKind = #negativeY then probeModel.transform.rotation = vector(-90, 0, 0)
+  probeCamera = probeWorld.camera[1]
+  probeCamera.transform.position = vector(0, 0, 260)
+  probeCamera.pointAt(vector(0, 0, 0), vector(0, 1, 0))
+  probeCamera.hither = 1
+  probeCamera.yon = 1000
+  probeImage = probeWorld.image
+  put [probeKind, probeImage.rect, probeModel.shaderList[1].texture]
+  put [probeImage.getPixel(130, 90), probeImage.getPixel(190, 90)]
+  put [probeImage.getPixel(130, 150), probeImage.getPixel(190, 150)]
+end repeat
+set the traceLogFile to EMPTY
+quit

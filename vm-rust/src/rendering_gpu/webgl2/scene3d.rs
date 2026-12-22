@@ -23,6 +23,10 @@ use crate::{
     console_warn, director::chunks::w3d::types::*, player::symbols::{builtin::BuiltInSymbol, symbol::Symbol}
 };
 
+#[cfg(test)]
+#[path = "default_texture_tests.rs"]
+mod default_texture_tests;
+
 const SCENE3D_LOG: bool = false;
 
 fn log(msg: &str) {
@@ -248,7 +252,43 @@ const CHECKER_PIXELS: [u8; 16] = [
     204, 102, 102, 255,   255, 255, 255, 255,  // row 1: pink-red, white
 ];
 
+// The checker is shared with other primitives. Box meshes expose Director's
+// bottom-up V coordinates, while e.g. spheres already invert V at generation.
+// Adjust the fallback only. Authored textures keep their own transforms.
+fn default_checker_transform(primitive: &str) -> [f32; 16] {
+    let mut transform = IDENTITY_4X4;
+    if primitive == "box" {
+        transform[5] = -1.0;
+        transform[13] = 1.0;
+    }
+    transform
+}
+
 impl Scene3dRenderer {
+    fn bind_default_checker(
+        &self,
+        gl: &WebGl2RenderingContext,
+        shader: &Shader3d,
+        primitive: &str,
+    ) -> bool {
+        let Some(tex) = &self.default_checker_texture else {
+            gl.uniform1i(shader.u_has_texture.as_ref(), 0);
+            return false;
+        };
+        gl.active_texture(WebGl2RenderingContext::TEXTURE0);
+        gl.bind_texture(WebGl2RenderingContext::TEXTURE_2D, Some(tex));
+        gl.uniform1i(shader.u_has_texture.as_ref(), 1);
+        gl.uniform1i(shader.u_diffuse_tex.as_ref(), 0);
+        // Always set these on a fallback bind, including the draw after a box.
+        gl.uniform1i(shader.u_uv_proj_mode.as_ref(), 0);
+        gl.uniform_matrix4fv_with_f32_array(
+            shader.u_tex_transform.as_ref(),
+            false,
+            &default_checker_transform(primitive),
+        );
+        true
+    }
+
     /// Create the default checker texture if it doesn't exist yet.
     fn ensure_checker_texture(&mut self, gl: &WebGl2RenderingContext) {
         if self.default_checker_texture.is_some() { return; }
@@ -4555,17 +4595,9 @@ void main() {
                     has_lightmap_layer = !layers.extra_layers.is_empty();
                     tex_bound = Self::bind_texture_layers(gl, shader, &layers);
                 }
-                let is_prim = res_info.and_then(|r| r.primitive_type.as_ref()).is_some();
-                if !tex_bound && is_prim {
-                    // Fall back to Director's default checkerboard for primitives only
-                    if let Some(tex) = &self.default_checker_texture {
-                        gl.active_texture(WebGl2RenderingContext::TEXTURE0);
-                        gl.bind_texture(WebGl2RenderingContext::TEXTURE_2D, Some(tex));
-                        gl.uniform1i(shader.u_has_texture.as_ref(), 1);
-                        gl.uniform1i(shader.u_diffuse_tex.as_ref(), 0);
-                        tex_bound = true;
-                    } else {
-                        gl.uniform1i(shader.u_has_texture.as_ref(), 0);
+                if !tex_bound {
+                    if let Some(primitive) = res_info.and_then(|r| r.primitive_type.as_deref()) {
+                        tex_bound = self.bind_default_checker(gl, shader, primitive);
                     }
                 }
                 // IFX default: white diffuse for textured models unless useDiffuseWithTexture
@@ -4752,15 +4784,10 @@ void main() {
 
         // No textured binding found — use best material.  Apply Director's
         // default checker only for newModelResource primitives (box/sphere/etc).
-        let is_primitive = res_info.primitive_type.is_some();
         if let Some(mat) = best_material {
             self.set_material_uniforms(gl, shader, mat);
-            if is_primitive {
-                if let Some(tex) = &self.default_checker_texture {
-                    gl.active_texture(WebGl2RenderingContext::TEXTURE0);
-                    gl.bind_texture(WebGl2RenderingContext::TEXTURE_2D, Some(tex));
-                    gl.uniform1i(shader.u_has_texture.as_ref(), 1);
-                    gl.uniform1i(shader.u_diffuse_tex.as_ref(), 0);
+            if let Some(primitive) = res_info.primitive_type.as_deref() {
+                if self.bind_default_checker(gl, shader, primitive) {
                     gl.uniform4f(shader.u_diffuse_color.as_ref(), 1.0, 1.0, 1.0, 1.0);
                 }
             } else {

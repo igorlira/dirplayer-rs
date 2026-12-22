@@ -2028,19 +2028,42 @@ impl Shockwave3dObjectDatumHandlers {
                         },
                         "width" | "length" | "height" | "radius"
                         | "topRadius" | "bottomRadius" | "resolution"
-                        | "startAngle" | "endAngle" | "topCap" | "bottomCap" => {
+                        | "startAngle" | "endAngle" | "topCap" | "bottomCap"
+                        | "widthVertices" | "heightVertices" | "lengthVertices"
+                        | "front" | "back" | "top" | "bottom" | "left" | "right" => {
                             use crate::director::chunks::w3d::types::ClodDecodedMesh;
                             let val = value.to_float().unwrap_or(1.0) as f32;
                             if let Some(member) = player.movie.cast_manager.find_mut_member_by_ref(&member_ref) {
                                 if let Some(w3d) = member.member_type.as_shockwave3d_mut() {
                                     if let Some(scene) = w3d.scene_mut() {
                                         if let Some(res) = scene.model_resources.get_mut(&s3d_ref.name) {
+                                            let box_only = matches!(prop_name.to_ascii_lowercase().as_str(),
+                                                "widthvertices" | "heightvertices" | "lengthvertices"
+                                                | "front" | "back" | "top" | "bottom" | "left" | "right");
+                                            if box_only && res.primitive_type.as_deref() != Some("box") {
+                                                return Ok(());
+                                            }
+                                            if prop_name.to_ascii_lowercase().ends_with("vertices")
+                                                && (!val.is_finite() || val < 2.0 || val >= i32::MAX as f32)
+                                            {
+                                                return Err(ScriptError::new("Box vertex count is outside the supported integer range".to_string()));
+                                            }
+                                            let mut settings = res.primitive_box.clone();
                                             // The outer match_ci! matched case-insensitively; normalise
                                             // for the inner exact match.
                                             match prop_name.to_ascii_lowercase().as_str() {
                                                 "width" => res.primitive_width = val,
                                                 "length" => res.primitive_length = val,
                                                 "height" => res.primitive_height = val,
+                                                "widthvertices" => settings.width_vertices = val as u32,
+                                                "heightvertices" => settings.height_vertices = val as u32,
+                                                "lengthvertices" => settings.length_vertices = val as u32,
+                                                "front" => settings.front = val != 0.0,
+                                                "back" => settings.back = val != 0.0,
+                                                "top" => settings.top = val != 0.0,
+                                                "bottom" => settings.bottom = val != 0.0,
+                                                "left" => settings.left = val != 0.0,
+                                                "right" => settings.right = val != 0.0,
                                                 // #cylinder taper: bottomRadius -> radius, topRadius -> top.
                                                 // A bare `radius` (e.g. sphere) sets both so a cylinder
                                                 // stays uniform unless top/bottom are set explicitly.
@@ -2054,49 +2077,26 @@ impl Shockwave3dObjectDatumHandlers {
                                                 "bottomcap" => res.primitive_bottom_cap = val != 0.0,
                                                 _ => {}
                                             }
+                                            if box_only {
+                                                if !settings.fits_geometry_budget(&res.primitive_facing) {
+                                                    return Err(ScriptError::new("Box geometry exceeds the 64 MiB mesh limit".into()));
+                                                }
+                                                res.primitive_box = settings;
+                                            }
                                         }
                                         // Regenerate the mesh from the primitive dimensions.
                                         // Box: scale unit cube by (width, length, height).
                                         // Sphere: scale unit sphere by radius.
                                         if let Some(res) = scene.model_resources.get(&s3d_ref.name) {
                                             let ptype = res.primitive_type.as_deref().unwrap_or("");
+                                            let is_box = ptype == "box";
                                             let meshes = match ptype {
-                                                "box" => {
-                                                    // Director convention: width=X, height=Y, length=Z
-                                                    let hx = res.primitive_width / 2.0;  // X half
-                                                    let hy = res.primitive_height / 2.0; // Y half
-                                                    let hz = res.primitive_length / 2.0; // Z half
-                                                    let p = vec![
-                                                        [-hx,-hy,hz],[hx,-hy,hz],[hx,hy,hz],[-hx,hy,hz],
-                                                        [hx,-hy,-hz],[-hx,-hy,-hz],[-hx,hy,-hz],[hx,hy,-hz],
-                                                        [-hx,hy,hz],[hx,hy,hz],[hx,hy,-hz],[-hx,hy,-hz],
-                                                        [-hx,-hy,-hz],[hx,-hy,-hz],[hx,-hy,hz],[-hx,-hy,hz],
-                                                        [hx,-hy,hz],[hx,-hy,-hz],[hx,hy,-hz],[hx,hy,hz],
-                                                        [-hx,-hy,-hz],[-hx,-hy,hz],[-hx,hy,hz],[-hx,hy,-hz],
-                                                    ];
-                                                    let n = vec![
-                                                        [0.0,0.0,1.0],[0.0,0.0,1.0],[0.0,0.0,1.0],[0.0,0.0,1.0],
-                                                        [0.0,0.0,-1.0],[0.0,0.0,-1.0],[0.0,0.0,-1.0],[0.0,0.0,-1.0],
-                                                        [0.0,1.0,0.0],[0.0,1.0,0.0],[0.0,1.0,0.0],[0.0,1.0,0.0],
-                                                        [0.0,-1.0,0.0],[0.0,-1.0,0.0],[0.0,-1.0,0.0],[0.0,-1.0,0.0],
-                                                        [1.0,0.0,0.0],[1.0,0.0,0.0],[1.0,0.0,0.0],[1.0,0.0,0.0],
-                                                        [-1.0,0.0,0.0],[-1.0,0.0,0.0],[-1.0,0.0,0.0],[-1.0,0.0,0.0],
-                                                    ];
-                                                    let uv_face = vec![[0.0,1.0_f32],[1.0,1.0],[1.0,0.0],[0.0,0.0]];
-                                                    let mut uv = Vec::with_capacity(24);
-                                                    for _ in 0..6 { uv.extend_from_slice(&uv_face); }
-                                                    let f = vec![
-                                                        [0u32,1,2],[0,2,3],[4,5,6],[4,6,7],[8,9,10],[8,10,11],
-                                                        [12,13,14],[12,14,15],[16,17,18],[16,18,19],[20,21,22],[20,22,23],
-                                                    ];
-                                                    vec![ClodDecodedMesh {
-                                                        name: s3d_ref.name.clone(),
-                                                        positions: p, normals: n,
-                                                        tex_coords: vec![uv], faces: f,
-                                                        diffuse_colors: vec![], specular_colors: vec![],
-                                                        bone_indices: vec![], bone_weights: vec![],
-                                                    }]
-                                                },
+                                                "box" => ClodDecodedMesh::new_box(
+                                                    s3d_ref.name, res.primitive_width,
+                                                    res.primitive_height, res.primitive_length,
+                                                    &res.primitive_box,
+                                                    &res.primitive_facing,
+                                                ),
                                                 "sphere" => {
                                                     // Exact match to Director's #sphere, verified by dumping pacModel
                                                     // via the meshDeform modifier:
@@ -2395,7 +2395,19 @@ impl Shockwave3dObjectDatumHandlers {
                                                 },
                                                 _ => vec![],
                                             };
-                                            if !meshes.is_empty() {
+                                            if !meshes.is_empty() || is_box {
+                                                if let Some(res) = scene.model_resources.get_mut(&s3d_ref.name).filter(|_| is_box) {
+                                                    let template = res.mesh_infos.first().cloned().unwrap_or_default();
+                                                    res.mesh_infos = meshes.iter().map(|mesh| {
+                                                        let mut info = template.clone();
+                                                        info.num_vertices = mesh.positions.len() as u32;
+                                                        info.num_faces = mesh.faces.len() as u32;
+                                                        info
+                                                    }).collect();
+                                                    for binding in &mut res.shader_bindings {
+                                                        binding.mesh_bindings.resize(meshes.len(), Symbol::empty());
+                                                    }
+                                                }
                                                 scene.clod_meshes.insert(s3d_ref.name.clone(), meshes);
                                                 scene.mesh_content_version += 1;
                                             }
@@ -7103,6 +7115,28 @@ impl Shockwave3dObjectDatumHandlers {
                 res.map(|r| r.primitive_end_angle as f64).unwrap_or(360.0)))),
             "resolution" => Ok(player.alloc_datum(Datum::Int(
                 res.map(|r| r.primitive_resolution as i32).unwrap_or(0)))),
+            "widthVertices" => Ok(player.alloc_datum(Datum::Int(
+                res.filter(|r| r.primitive_type.as_deref() == Some("box")).map(|r| r.primitive_box.width_vertices as i32).unwrap_or(0)))),
+            "heightVertices" => Ok(player.alloc_datum(
+                res.filter(|r| r.primitive_type.as_deref() == Some("box"))
+                    .map(|r| Datum::Int(r.primitive_box.height_vertices as i32))
+                    .unwrap_or(Datum::Void))),
+            "lengthVertices" => Ok(player.alloc_datum(Datum::Int(
+                res.filter(|r| r.primitive_type.as_deref() == Some("box")).map(|r| r.primitive_box.length_vertices as i32).unwrap_or(0)))),
+            "front" | "back" | "top" | "bottom" | "left" | "right" => {
+                let Some(res) = res.filter(|r| r.primitive_type.as_deref() == Some("box")) else {
+                    return Ok(player.alloc_datum(Datum::Void));
+                };
+                let enabled = match prop.to_ascii_lowercase().as_str() {
+                    "front" => res.primitive_box.front,
+                    "back" => res.primitive_box.back,
+                    "top" => res.primitive_box.top,
+                    "bottom" => res.primitive_box.bottom,
+                    "left" => res.primitive_box.left,
+                    _ => res.primitive_box.right,
+                };
+                Ok(player.alloc_datum(Datum::Int(enabled as i32)))
+            },
             "vertexList" => {
                 // For meshes built via newMesh()+build(), the positions live
                 // in scene.clod_meshes keyed by the resource name. Director
@@ -7211,9 +7245,12 @@ impl Shockwave3dObjectDatumHandlers {
             "wind" => Ok(player.alloc_datum(Datum::Vector([0.0, 0.0, 0.0]))),
             "drag" => Ok(player.alloc_datum(Datum::Float(0.0))),
             // Accept common resource properties silently
-            "width" | "length" | "lengthVertices" | "widthVertices"
-            | "height" | "numVertices" | "numFaces" => {
-                Ok(player.alloc_datum(Datum::Int(0)))
+            "numVertices" | "numFaces" => {
+                let vertices = prop.eq_ignore_ascii_case("numVertices");
+                let count = res.filter(|r| r.primitive_type.as_deref() == Some("box")).map(|r| r.mesh_infos.iter().map(|mesh| {
+                    if vertices { mesh.num_vertices } else { mesh.num_faces }
+                }).sum::<u32>()).unwrap_or(0);
+                Ok(player.alloc_datum(Datum::Int(count as i32)))
             },
             _ => {
                 log(&format!("[W3D] modelResource(\"{}\").{} (stub)", resource_name, prop));
@@ -8738,3 +8775,7 @@ fn build_perspective_f32(fov_deg: f32, aspect: f32, near: f32, far: f32) -> [f32
         0.0,        0.0, 2.0 * far * near * nf, 0.0,
     ]
 }
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "box_geometry_tests.rs"]
+mod box_geometry_tests;
