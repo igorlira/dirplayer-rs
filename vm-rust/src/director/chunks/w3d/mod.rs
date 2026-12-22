@@ -32,6 +32,7 @@ pub fn parse_w3d(data: &[u8]) -> Result<W3dScene, String> {
 
     let mut parser = parser::W3dFileParser::new(actual_data.to_vec());
     parser.parse()?;
+    parser.scene.invalidate_texture_images();
     Ok(parser.scene)
 }
 

@@ -501,6 +501,8 @@ pub struct W3dScene {
     pub mesh_content_version: u64,
     /// Monotonically increasing counter; bumped whenever texture_images is mutated
     pub texture_content_version: u64,
+    /// Per-image mutation generations; dimensions/byte length cannot detect recolors.
+    pub texture_image_versions: HashMap<Symbol, u64>,
     /// Per skinned model (lowercased node name): the biped COM that Director folds
     /// into the model node at import — the root bone's frame-0 pose from the model's
     /// reference motion. Recorded here so the renderer strips exactly the matrix the
@@ -510,6 +512,42 @@ pub struct W3dScene {
 }
 
 impl W3dScene {
+    fn next_texture_version() -> u64 {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static VERSION: AtomicU64 = AtomicU64::new(1);
+        VERSION.fetch_add(1, Ordering::Relaxed)
+    }
+
+    /// Replace actual image content, invalidating only this GPU texture. Equal
+    /// captures are common for static Flash textures and need no upload.
+    pub fn set_texture_image(&mut self, name: Symbol, data: Vec<u8>) -> bool {
+        if self.texture_images.get(&name) == Some(&data) { return false; }
+        let version = Self::next_texture_version();
+        self.texture_images.insert(name, data);
+        self.texture_image_versions.insert(name, version);
+        self.texture_content_version = version;
+        true
+    }
+
+    pub fn remove_texture_image(&mut self, name: &Symbol) -> bool {
+        if self.texture_images.remove(name).is_none() { return false; }
+        self.texture_image_versions.remove(name);
+        self.texture_content_version = Self::next_texture_version();
+        true
+    }
+
+    pub fn texture_image_version(&self, name: &Symbol) -> u64 {
+        self.texture_image_versions.get(name).copied().unwrap_or(0)
+    }
+
+    /// Stamp newly parsed/restored sources, including replacement worlds with
+    /// the same names, dimensions and counts as the previously rendered world.
+    pub fn invalidate_texture_images(&mut self) {
+        let version = Self::next_texture_version();
+        self.texture_image_versions = self.texture_images.keys().map(|name| (*name, version)).collect();
+        self.texture_content_version = version;
+    }
+
     /// Export the scene to OBJ format with default mtl name.
     pub fn export_obj(&self) -> String {
         self.export_obj_with_mtl("scene.mtl")
@@ -1000,4 +1038,70 @@ fn encode_tga_rgba(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
         tga.push(pixel[3]); // A
     }
     tga
+}
+
+#[cfg(test)]
+mod texture_generation_tests {
+    use super::*;
+
+    #[test]
+    fn same_size_recolor_invalidates_only_changed_image() {
+        let mut scene = W3dScene::default();
+        let car = Symbol::from_str("car");
+        let sky = Symbol::from_str("sky");
+        scene.set_texture_image(car, vec![33, 75, 116, 255]);
+        scene.set_texture_image(sky, vec![1, 2, 3, 255]);
+        let car_before = scene.texture_image_version(&car);
+        let sky_before = scene.texture_image_version(&sky);
+        assert!(scene.set_texture_image(car, vec![158, 131, 17, 255]));
+        assert_ne!(scene.texture_image_version(&car), car_before);
+        assert_eq!(scene.texture_image_version(&sky), sky_before);
+    }
+
+    #[test]
+    fn repeated_static_capture_is_unchanged_but_recreation_is_new() {
+        let mut scene = W3dScene::default();
+        let name = Symbol::from_str("overlay");
+        let pixels = vec![10, 20, 30, 255];
+        scene.set_texture_image(name, pixels.clone());
+        let before = scene.texture_content_version;
+        assert!(!scene.set_texture_image(name, pixels.clone()));
+        assert_eq!(scene.texture_content_version, before);
+        assert!(scene.remove_texture_image(&name));
+        scene.set_texture_image(name, pixels);
+        assert_ne!(scene.texture_image_version(&name), before);
+    }
+
+    #[test]
+    fn merging_textures_updates_only_the_replaced_generation() {
+        let mut scene = W3dScene::default();
+        let changed = Symbol::from_str("paint");
+        let stable = Symbol::from_str("sky");
+        scene.set_texture_image(changed, vec![1, 2, 3, 255]);
+        scene.set_texture_image(stable, vec![4, 5, 6, 255]);
+        let old_changed = scene.texture_image_version(&changed);
+        let old_stable = scene.texture_image_version(&stable);
+        let mut incoming = W3dScene::default();
+        incoming.set_texture_image(changed, vec![7, 8, 9, 255]);
+        scene.merge_from(incoming, false);
+        assert_ne!(scene.texture_image_version(&changed), old_changed);
+        assert_eq!(scene.texture_image_version(&stable), old_stable);
+        assert_eq!(scene.texture_images[&changed], vec![7, 8, 9, 255]);
+    }
+
+    #[test]
+    fn restored_source_and_reloaded_world_get_fresh_generations() {
+        let mut scene = W3dScene::default();
+        let name = Symbol::from_str("car");
+        scene.texture_images.insert(name, vec![1, 2, 3, 255]);
+        scene.invalidate_texture_images();
+        let first = scene.texture_image_version(&name);
+        let mut restored = scene.clone();
+        restored.invalidate_texture_images();
+        assert_ne!(restored.texture_image_version(&name), first);
+        let mut other = W3dScene::default();
+        other.texture_images.insert(name, vec![9, 8, 7, 255]);
+        other.invalidate_texture_images();
+        assert_ne!(other.texture_image_version(&name), first);
+    }
 }

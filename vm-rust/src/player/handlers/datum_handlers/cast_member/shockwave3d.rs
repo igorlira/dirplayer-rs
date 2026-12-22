@@ -678,7 +678,7 @@ impl Shockwave3dMemberHandlers {
                             tex_data.extend_from_slice(&tex_w.to_le_bytes());
                             tex_data.extend_from_slice(&tex_h.to_le_bytes());
                             tex_data.extend_from_slice(tex_rgba);
-                            scene.texture_images.insert(Symbol::from_str("TextBitmap"), tex_data);
+                            scene.set_texture_image(Symbol::from_str("TextBitmap"), tex_data);
                             if !scene.texture_infos.iter().any(|t| t.name == Symbol::from_str("TextBitmap")) {
                                 scene.texture_infos.push(W3dTextureInfo {
                                     name: Symbol::from_str("TextBitmap"),
@@ -1322,7 +1322,7 @@ impl Shockwave3dMemberHandlers {
                                 let mut fresh = (**source).clone();
                                 let reset_gen = RESET_GEN.fetch_add(1, Ordering::Relaxed);
                                 fresh.mesh_content_version = reset_gen;
-                                fresh.texture_content_version = reset_gen;
+                                fresh.invalidate_texture_images();
                                 w3d.parsed_scene = Some(std::rc::Rc::new(fresh));
                             }
                             w3d.runtime_state = crate::player::cast_member::Shockwave3dRuntimeState::from_info(&w3d.info, w3d.parsed_scene.as_deref());
@@ -1801,8 +1801,7 @@ impl Shockwave3dMemberHandlers {
                                             let target = texture_name_map.get(tex_name).cloned()
                                                 .unwrap_or_else(|| Symbol::from_str(&tex_name.clone().to_string()));
                                             if !scene.texture_images.contains_key(&Symbol::from_str(&target.as_str())) {
-                                                scene.texture_images.insert(Symbol::from_str(&target.as_str()), tex_data.clone());
-                                                scene.texture_content_version += 1;
+                                                scene.set_texture_image(Symbol::from_str(&target.as_str()), tex_data.clone());
                                             }
                                         }
                                         // Raw meshes: insert under their (collision-renamed) names.
@@ -2066,8 +2065,7 @@ impl Shockwave3dMemberHandlers {
                                                 scene.motions.retain(|m| m.name != obj_sym);
                                             }
                                             BuiltInSymbol::Texture => {
-                                                scene.texture_images.remove(&obj_sym);
-                                                scene.texture_content_version += 1;
+                                                scene.remove_texture_image(&obj_sym);
                                             }
                                             _ => {}
                                         }
@@ -2571,8 +2569,7 @@ impl Shockwave3dMemberHandlers {
                                                     tex_data.extend_from_slice(&(w as u32).to_le_bytes());
                                                     tex_data.extend_from_slice(&(h as u32).to_le_bytes());
                                                     tex_data.extend_from_slice(&rgba);
-                                                    scene.texture_images.insert(obj_sym, tex_data);
-                                                    scene.texture_content_version += 1;
+                                                    scene.set_texture_image(obj_sym, tex_data);
                                                     log(&format!(
                                                         "[W3D] newTexture(\"{}\", #fromCastMember): stored {}x{} RGBA",
                                                         obj_name, w, h
@@ -2606,8 +2603,7 @@ impl Shockwave3dMemberHandlers {
                                                         ph.extend_from_slice(&1u32.to_le_bytes());
                                                         ph.extend_from_slice(&1u32.to_le_bytes());
                                                         ph.extend_from_slice(&[0u8, 0, 0, 0]);
-                                                        scene.texture_images.insert(Symbol::from_str(&obj_name.clone()), ph);
-                                                        scene.texture_content_version += 1;
+                                                        scene.set_texture_image(Symbol::from_str(&obj_name.clone()), ph);
                                                     }
                                                 }
                                             }
@@ -2675,8 +2671,7 @@ impl Shockwave3dMemberHandlers {
                                                     tex_data.extend_from_slice(&(w as u32).to_le_bytes());
                                                     tex_data.extend_from_slice(&(h as u32).to_le_bytes());
                                                     tex_data.extend_from_slice(&rgba);
-                                                    scene.texture_images.insert(obj_sym, tex_data);
-                                                    scene.texture_content_version += 1;
+                                                    scene.set_texture_image(obj_sym, tex_data);
                                                     // Log pixel stats
                                                     let total = rgba.len() / 4;
                                                     let alpha_lt255 = rgba.chunks(4).filter(|p| p[3] < 255).count();
@@ -2797,6 +2792,7 @@ impl Shockwave3dMemberHandlers {
                             clod_meshes: HashMap::new(), clod_decoders: HashMap::new(), raw_meshes: Vec::new(),
                             mesh_content_version: 0,
                             texture_content_version: 0,
+                            texture_image_versions: HashMap::new(),
                             model_root_com: HashMap::new(),
                         };
                         empty_scene.nodes.push(W3dNode {

@@ -225,7 +225,9 @@ impl W3dScene {
         merge_named(&mut self.skeletons, src.skeletons, |s| s.name.clone().to_string());
         merge_named(&mut self.motions, src.motions, |m| m.name.clone().to_string());
         merge_named(&mut self.raw_meshes, src.raw_meshes, |m| m.name.clone().to_string());
-        self.texture_images.extend(src.texture_images);
+        for (name, data) in src.texture_images {
+            self.set_texture_image(name, data);
+        }
         self.model_resources.extend(src.model_resources);
         self.clod_meshes.extend(src.clod_meshes);
         self.clod_decoders.extend(src.clod_decoders);
@@ -233,8 +235,7 @@ impl W3dScene {
         // the composed node transform while the renderer stopped stripping it.
         self.model_root_com.extend(src.model_root_com);
 
-        // Force the renderer to re-upload geometry and textures.
+        // Force a geometry rebuild; image mutations above carry their own generations.
         self.mesh_content_version = self.mesh_content_version.wrapping_add(1);
-        self.texture_content_version = self.texture_content_version.wrapping_add(1);
     }
 }

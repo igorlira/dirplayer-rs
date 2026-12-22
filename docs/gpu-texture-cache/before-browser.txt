@@ -1,0 +1,194 @@
+running 5 tests
+test rendering_gpu::webgl2::scene3d::texture_cache_tests::unrelated_texture_is_reused_during_a_mesh_rebuild ... FAIL
+test rendering_gpu::webgl2::scene3d::texture_cache_tests::same_size_recolor_updates_real_gpu_pixels_and_retires_old_texture ... FAIL
+test rendering_gpu::webgl2::scene3d::texture_cache_tests::renaming_a_texture_with_the_same_scene_counts_deletes_the_old_handle ... FAIL
+test rendering_gpu::webgl2::scene3d::texture_cache_tests::recoloring_updates_alpha_classification_too ... FAIL
+test rendering_gpu::webgl2::scene3d::texture_cache_tests::a_same_shape_replacement_world_cannot_reuse_old_pixels ... FAIL
+
+failures:
+
+---- rendering_gpu::webgl2::scene3d::texture_cache_tests::unrelated_texture_is_reused_during_a_mesh_rebuild output ----
+    error output:
+        panicked at src/rendering_gpu/webgl2/texture_cache_tests.rs:62:5:
+        assertion `left == right` failed
+          left: WebGlTexture { obj: Object { obj: JsValue(WebGLTexture) } }
+         right: WebGlTexture { obj: Object { obj: JsValue(WebGLTexture) } }
+
+        Stack:
+
+        Error
+            at http://127.0.0.1:3101/wasm-bindgen-test:3227:25
+            at logError (http://127.0.0.1:3101/wasm-bindgen-test:4203:18)
+            at __wbg_new_f0796def86e99471 (http://127.0.0.1:3101/wasm-bindgen-test:3226:57)
+            at vm_rust-858d6a68155965e0.wasm.wasm_bindgen_test::__rt::Context::new::panic_handling::Error::new::__wbg_new_f0796def86e99471::h57d76a6a4239dfe1 externref shim (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[49081]:0xd62a34)
+            at vm_rust-858d6a68155965e0.wasm.wasm_bindgen_test::__rt::Context::new::panic_handling::ha8b8efa1fda95228 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[5437]:0x870a2b)
+            at vm_rust-858d6a68155965e0.wasm.wasm_bindgen_test::__rt::Context::new::{{closure}}::{{closure}}::h6a85a081e700347e (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[16949]:0xb1bbea)
+            at vm_rust-858d6a68155965e0.wasm.std::panicking::panic_with_hook::h2f3f743d7642d6f0 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[11920]:0xa48181)
+            at vm_rust-858d6a68155965e0.wasm.std::panicking::panic_handler::{{closure}}::h4d243ab0bfd167e5 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[15557]:0xae8d04)
+            at vm_rust-858d6a68155965e0.wasm.std::sys::backtrace::__rust_end_short_backtrace::hf9fb4031b9f27768 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[61654]:0xd88bc2)
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::rust_begin_unwind (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[40468]:0xd28dc2)
+
+
+
+    JS exception that was thrown:
+        RuntimeError: unreachable
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::__rust_abort (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[62448]:0xd89f98)
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::__rust_start_panic (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[62231]:0xd89bbd)
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::rust_panic (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[54392]:0xd7601b)
+            at vm_rust-858d6a68155965e0.wasm.std::panicking::panic_with_hook::h2f3f743d7642d6f0 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[11920]:0xa481ba)
+            at vm_rust-858d6a68155965e0.wasm.std::panicking::panic_handler::{{closure}}::h4d243ab0bfd167e5 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[15557]:0xae8d04)
+            at vm_rust-858d6a68155965e0.wasm.std::sys::backtrace::__rust_end_short_backtrace::hf9fb4031b9f27768 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[61654]:0xd88bc2)
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::rust_begin_unwind (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[40468]:0xd28dc2)
+            at vm_rust-858d6a68155965e0.wasm.core::panicking::panic_fmt::h0ce8f0f8ae811b17 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[40471]:0xd28e4b)
+            at vm_rust-858d6a68155965e0.wasm.core::panicking::assert_failed_inner::h9fa0098fcfc716d3 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[6544]:0x8e38d9)
+            at vm_rust-858d6a68155965e0.wasm.core::panicking::assert_failed::had254e7a14ebc693 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[33938]:0xcd0c4a)
+
+---- rendering_gpu::webgl2::scene3d::texture_cache_tests::same_size_recolor_updates_real_gpu_pixels_and_retires_old_texture output ----
+    error output:
+        panicked at src/rendering_gpu/webgl2/texture_cache_tests.rs:47:5:
+        assertion `left == right` failed
+          left: [255, 0, 0, 255]
+         right: [0, 0, 255, 255]
+
+        Stack:
+
+        Error
+            at http://127.0.0.1:3101/wasm-bindgen-test:3227:25
+            at logError (http://127.0.0.1:3101/wasm-bindgen-test:4203:18)
+            at __wbg_new_f0796def86e99471 (http://127.0.0.1:3101/wasm-bindgen-test:3226:57)
+            at vm_rust-858d6a68155965e0.wasm.wasm_bindgen_test::__rt::Context::new::panic_handling::Error::new::__wbg_new_f0796def86e99471::h57d76a6a4239dfe1 externref shim (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[49081]:0xd62a34)
+            at vm_rust-858d6a68155965e0.wasm.wasm_bindgen_test::__rt::Context::new::panic_handling::ha8b8efa1fda95228 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[5437]:0x870a2b)
+            at vm_rust-858d6a68155965e0.wasm.wasm_bindgen_test::__rt::Context::new::{{closure}}::{{closure}}::h6a85a081e700347e (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[16949]:0xb1bbea)
+            at vm_rust-858d6a68155965e0.wasm.std::panicking::panic_with_hook::h2f3f743d7642d6f0 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[11920]:0xa48181)
+            at vm_rust-858d6a68155965e0.wasm.std::panicking::panic_handler::{{closure}}::h4d243ab0bfd167e5 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[15557]:0xae8d04)
+            at vm_rust-858d6a68155965e0.wasm.std::sys::backtrace::__rust_end_short_backtrace::hf9fb4031b9f27768 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[61654]:0xd88bc2)
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::rust_begin_unwind (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[40468]:0xd28dc2)
+
+
+
+    JS exception that was thrown:
+        RuntimeError: unreachable
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::__rust_abort (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[62448]:0xd89f98)
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::__rust_start_panic (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[62231]:0xd89bbd)
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::rust_panic (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[54392]:0xd7601b)
+            at vm_rust-858d6a68155965e0.wasm.std::panicking::panic_with_hook::h2f3f743d7642d6f0 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[11920]:0xa481ba)
+            at vm_rust-858d6a68155965e0.wasm.std::panicking::panic_handler::{{closure}}::h4d243ab0bfd167e5 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[15557]:0xae8d04)
+            at vm_rust-858d6a68155965e0.wasm.std::sys::backtrace::__rust_end_short_backtrace::hf9fb4031b9f27768 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[61654]:0xd88bc2)
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::rust_begin_unwind (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[40468]:0xd28dc2)
+            at vm_rust-858d6a68155965e0.wasm.core::panicking::panic_fmt::h0ce8f0f8ae811b17 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[40471]:0xd28e4b)
+            at vm_rust-858d6a68155965e0.wasm.core::panicking::assert_failed_inner::h9fa0098fcfc716d3 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[6544]:0x8e38d9)
+            at vm_rust-858d6a68155965e0.wasm.core::panicking::assert_failed::h541bc3e55c8db159 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[33935]:0xcd0b87)
+
+---- rendering_gpu::webgl2::scene3d::texture_cache_tests::renaming_a_texture_with_the_same_scene_counts_deletes_the_old_handle output ----
+    error output:
+        panicked at src/rendering_gpu/webgl2/texture_cache_tests.rs:77:5:
+        assertion failed: !context.gl().is_texture(Some(&old))
+
+        Stack:
+
+        Error
+            at http://127.0.0.1:3101/wasm-bindgen-test:3227:25
+            at logError (http://127.0.0.1:3101/wasm-bindgen-test:4203:18)
+            at __wbg_new_f0796def86e99471 (http://127.0.0.1:3101/wasm-bindgen-test:3226:57)
+            at vm_rust-858d6a68155965e0.wasm.wasm_bindgen_test::__rt::Context::new::panic_handling::Error::new::__wbg_new_f0796def86e99471::h57d76a6a4239dfe1 externref shim (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[49081]:0xd62a34)
+            at vm_rust-858d6a68155965e0.wasm.wasm_bindgen_test::__rt::Context::new::panic_handling::ha8b8efa1fda95228 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[5437]:0x870a2b)
+            at vm_rust-858d6a68155965e0.wasm.wasm_bindgen_test::__rt::Context::new::{{closure}}::{{closure}}::h6a85a081e700347e (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[16949]:0xb1bbea)
+            at vm_rust-858d6a68155965e0.wasm.std::panicking::panic_with_hook::h2f3f743d7642d6f0 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[11920]:0xa48181)
+            at vm_rust-858d6a68155965e0.wasm.std::panicking::panic_handler::{{closure}}::h4d243ab0bfd167e5 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[15557]:0xae8d32)
+            at vm_rust-858d6a68155965e0.wasm.std::sys::backtrace::__rust_end_short_backtrace::hf9fb4031b9f27768 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[61654]:0xd88bc2)
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::rust_begin_unwind (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[40468]:0xd28dc2)
+
+
+
+    JS exception that was thrown:
+        RuntimeError: unreachable
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::__rust_abort (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[62448]:0xd89f98)
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::__rust_start_panic (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[62231]:0xd89bbd)
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::rust_panic (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[54392]:0xd7601b)
+            at vm_rust-858d6a68155965e0.wasm.std::panicking::panic_with_hook::h2f3f743d7642d6f0 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[11920]:0xa481ba)
+            at vm_rust-858d6a68155965e0.wasm.std::panicking::panic_handler::{{closure}}::h4d243ab0bfd167e5 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[15557]:0xae8d32)
+            at vm_rust-858d6a68155965e0.wasm.std::sys::backtrace::__rust_end_short_backtrace::hf9fb4031b9f27768 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[61654]:0xd88bc2)
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::rust_begin_unwind (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[40468]:0xd28dc2)
+            at vm_rust-858d6a68155965e0.wasm.core::panicking::panic_fmt::h0ce8f0f8ae811b17 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[40471]:0xd28e4b)
+            at vm_rust-858d6a68155965e0.wasm.core::panicking::panic::h32aeb6a4d7355d61 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[34200]:0xcd4ef3)
+            at vm_rust-858d6a68155965e0.wasm.vm_rust::rendering_gpu::webgl2::scene3d::texture_cache_tests::renaming_a_texture_with_the_same_scene_counts_deletes_the_old_handle::h06fd6c33c9ee1a21 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[3773]:0x784926)
+
+---- rendering_gpu::webgl2::scene3d::texture_cache_tests::recoloring_updates_alpha_classification_too output ----
+    error output:
+        panicked at src/rendering_gpu/webgl2/texture_cache_tests.rs:100:5:
+        assertion failed: renderer.member_data[&(1, 1)].alpha_textures.contains(&name)
+
+        Stack:
+
+        Error
+            at http://127.0.0.1:3101/wasm-bindgen-test:3227:25
+            at logError (http://127.0.0.1:3101/wasm-bindgen-test:4203:18)
+            at __wbg_new_f0796def86e99471 (http://127.0.0.1:3101/wasm-bindgen-test:3226:57)
+            at vm_rust-858d6a68155965e0.wasm.wasm_bindgen_test::__rt::Context::new::panic_handling::Error::new::__wbg_new_f0796def86e99471::h57d76a6a4239dfe1 externref shim (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[49081]:0xd62a34)
+            at vm_rust-858d6a68155965e0.wasm.wasm_bindgen_test::__rt::Context::new::panic_handling::ha8b8efa1fda95228 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[5437]:0x870a2b)
+            at vm_rust-858d6a68155965e0.wasm.wasm_bindgen_test::__rt::Context::new::{{closure}}::{{closure}}::h6a85a081e700347e (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[16949]:0xb1bbea)
+            at vm_rust-858d6a68155965e0.wasm.std::panicking::panic_with_hook::h2f3f743d7642d6f0 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[11920]:0xa48181)
+            at vm_rust-858d6a68155965e0.wasm.std::panicking::panic_handler::{{closure}}::h4d243ab0bfd167e5 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[15557]:0xae8d32)
+            at vm_rust-858d6a68155965e0.wasm.std::sys::backtrace::__rust_end_short_backtrace::hf9fb4031b9f27768 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[61654]:0xd88bc2)
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::rust_begin_unwind (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[40468]:0xd28dc2)
+
+
+
+    JS exception that was thrown:
+        RuntimeError: unreachable
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::__rust_abort (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[62448]:0xd89f98)
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::__rust_start_panic (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[62231]:0xd89bbd)
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::rust_panic (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[54392]:0xd7601b)
+            at vm_rust-858d6a68155965e0.wasm.std::panicking::panic_with_hook::h2f3f743d7642d6f0 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[11920]:0xa481ba)
+            at vm_rust-858d6a68155965e0.wasm.std::panicking::panic_handler::{{closure}}::h4d243ab0bfd167e5 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[15557]:0xae8d32)
+            at vm_rust-858d6a68155965e0.wasm.std::sys::backtrace::__rust_end_short_backtrace::hf9fb4031b9f27768 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[61654]:0xd88bc2)
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::rust_begin_unwind (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[40468]:0xd28dc2)
+            at vm_rust-858d6a68155965e0.wasm.core::panicking::panic_fmt::h0ce8f0f8ae811b17 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[40471]:0xd28e4b)
+            at vm_rust-858d6a68155965e0.wasm.core::panicking::panic::h32aeb6a4d7355d61 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[34200]:0xcd4ef3)
+            at vm_rust-858d6a68155965e0.wasm.vm_rust::rendering_gpu::webgl2::scene3d::texture_cache_tests::recoloring_updates_alpha_classification_too::hb76bb6c09d6b29ee (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[3567]:0x75f355)
+
+---- rendering_gpu::webgl2::scene3d::texture_cache_tests::a_same_shape_replacement_world_cannot_reuse_old_pixels output ----
+    error output:
+        panicked at src/rendering_gpu/webgl2/texture_cache_tests.rs:89:5:
+        assertion `left == right` failed
+          left: [255, 0, 0, 255]
+         right: [0, 255, 0, 255]
+
+        Stack:
+
+        Error
+            at http://127.0.0.1:3101/wasm-bindgen-test:3227:25
+            at logError (http://127.0.0.1:3101/wasm-bindgen-test:4203:18)
+            at __wbg_new_f0796def86e99471 (http://127.0.0.1:3101/wasm-bindgen-test:3226:57)
+            at vm_rust-858d6a68155965e0.wasm.wasm_bindgen_test::__rt::Context::new::panic_handling::Error::new::__wbg_new_f0796def86e99471::h57d76a6a4239dfe1 externref shim (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[49081]:0xd62a34)
+            at vm_rust-858d6a68155965e0.wasm.wasm_bindgen_test::__rt::Context::new::panic_handling::ha8b8efa1fda95228 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[5437]:0x870a2b)
+            at vm_rust-858d6a68155965e0.wasm.wasm_bindgen_test::__rt::Context::new::{{closure}}::{{closure}}::h6a85a081e700347e (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[16949]:0xb1bbea)
+            at vm_rust-858d6a68155965e0.wasm.std::panicking::panic_with_hook::h2f3f743d7642d6f0 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[11920]:0xa48181)
+            at vm_rust-858d6a68155965e0.wasm.std::panicking::panic_handler::{{closure}}::h4d243ab0bfd167e5 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[15557]:0xae8d04)
+            at vm_rust-858d6a68155965e0.wasm.std::sys::backtrace::__rust_end_short_backtrace::hf9fb4031b9f27768 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[61654]:0xd88bc2)
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::rust_begin_unwind (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[40468]:0xd28dc2)
+
+
+
+    JS exception that was thrown:
+        RuntimeError: unreachable
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::__rust_abort (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[62448]:0xd89f98)
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::__rust_start_panic (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[62231]:0xd89bbd)
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::rust_panic (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[54392]:0xd7601b)
+            at vm_rust-858d6a68155965e0.wasm.std::panicking::panic_with_hook::h2f3f743d7642d6f0 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[11920]:0xa481ba)
+            at vm_rust-858d6a68155965e0.wasm.std::panicking::panic_handler::{{closure}}::h4d243ab0bfd167e5 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[15557]:0xae8d04)
+            at vm_rust-858d6a68155965e0.wasm.std::sys::backtrace::__rust_end_short_backtrace::hf9fb4031b9f27768 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[61654]:0xd88bc2)
+            at vm_rust-858d6a68155965e0.wasm.__rustc[eb8946e36839644a]::rust_begin_unwind (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[40468]:0xd28dc2)
+            at vm_rust-858d6a68155965e0.wasm.core::panicking::panic_fmt::h0ce8f0f8ae811b17 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[40471]:0xd28e4b)
+            at vm_rust-858d6a68155965e0.wasm.core::panicking::assert_failed_inner::h9fa0098fcfc716d3 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[6544]:0x8e38d9)
+            at vm_rust-858d6a68155965e0.wasm.core::panicking::assert_failed::h541bc3e55c8db159 (http://127.0.0.1:3101/wasm-bindgen-test_bg.wasm:wasm-function[33935]:0xcd0b87)
+
+failures:
+
+    rendering_gpu::webgl2::scene3d::texture_cache_tests::unrelated_texture_is_reused_during_a_mesh_rebuild
+    rendering_gpu::webgl2::scene3d::texture_cache_tests::same_size_recolor_updates_real_gpu_pixels_and_retires_old_texture
+    rendering_gpu::webgl2::scene3d::texture_cache_tests::renaming_a_texture_with_the_same_scene_counts_deletes_the_old_handle
+    rendering_gpu::webgl2::scene3d::texture_cache_tests::recoloring_updates_alpha_classification_too
+    rendering_gpu::webgl2::scene3d::texture_cache_tests::a_same_shape_replacement_world_cannot_reuse_old_pixels
+
+test result: FAILED. 0 passed; 5 failed; 0 ignored; 0 filtered out; finished in 0.06s

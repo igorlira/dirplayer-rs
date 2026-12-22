@@ -1,0 +1,15 @@
+Recorded 2026-12-22, macOS Apple Silicon; rustc 1.91.1, Node v26.13.1.
+
+Command: cargo test --verbose --manifest-path vm-rust/Cargo.toml -- --skip e2e
+Default test concurrency. Exit status: 0. Excerpt below omits existing compiler warnings.
+
+test director::chunks::w3d::types::texture_generation_tests::same_size_recolor_invalidates_only_changed_image ... ok
+test director::chunks::w3d::types::texture_generation_tests::repeated_static_capture_is_unchanged_but_recreation_is_new ... ok
+test director::chunks::w3d::types::texture_generation_tests::merging_textures_updates_only_the_replaced_generation ... ok
+test director::chunks::w3d::types::texture_generation_tests::restored_source_and_reloaded_world_get_fresh_generations ... ok
+test result: ok. 125 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.10s
+test result: ok. 99 passed; 0 failed; 2 ignored; 0 measured; 1 filtered out; finished in 0.01s
+test result: ok. 0 passed; 0 failed; 15 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 5 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s

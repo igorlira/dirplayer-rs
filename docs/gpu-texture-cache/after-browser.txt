@@ -1,0 +1,9 @@
+running 6 tests
+test rendering_gpu::webgl2::scene3d::texture_cache_tests::unrelated_texture_is_reused_during_a_mesh_rebuild ... ok
+test rendering_gpu::webgl2::scene3d::texture_cache_tests::same_size_recolor_updates_real_gpu_pixels_and_retires_old_texture ... ok
+test rendering_gpu::webgl2::scene3d::texture_cache_tests::renaming_a_texture_with_the_same_scene_counts_deletes_the_old_handle ... ok
+test rendering_gpu::webgl2::scene3d::texture_cache_tests::recoloring_updates_alpha_classification_too ... ok
+test rendering_gpu::webgl2::scene3d::texture_cache_tests::captured_flash_frames_with_equal_dimensions_reach_the_gpu ... ok
+test rendering_gpu::webgl2::scene3d::texture_cache_tests::a_same_shape_replacement_world_cannot_reuse_old_pixels ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 filtered out; finished in 0.79s

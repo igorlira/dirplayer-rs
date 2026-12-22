@@ -1917,8 +1917,7 @@ impl WebGL2Renderer {
                         if let Some(w3d) = member.member_type.as_shockwave3d_mut() {
                             if let Some(scene) = w3d.scene_mut() {
                                 for (name, data) in resolved {
-                                    scene.texture_images.insert(name, data);
-                                    scene.texture_content_version += 1;
+                                    scene.set_texture_image(name, data);
                                 }
                             }
                         }
