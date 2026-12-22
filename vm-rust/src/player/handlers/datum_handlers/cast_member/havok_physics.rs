@@ -42,6 +42,9 @@ pub fn body_blocked_at(state: &mut HavokPhysicsState, body_idx: usize, pos: V3, 
     if body_idx >= state.rigid_bodies.len() { return false; }
     let saved_pos = state.rigid_bodies[body_idx].position;
     let saved_orient = state.rigid_bodies[body_idx].orientation;
+    // The mesh pass skips bodies with a resting contact. Probe the proposed
+    // pose without the old support and leave the live state intact on failure.
+    let saved_contact = state.rigid_bodies[body_idx].resting_normal.take();
     state.rigid_bodies[body_idx].position = pos;
     state.rigid_bodies[body_idx].orientation = orient;
     let tol = state.tolerance;
@@ -53,6 +56,7 @@ pub fn body_blocked_at(state: &mut HavokPhysicsState, body_idx: usize, pos: V3, 
     };
     state.rigid_bodies[body_idx].position = saved_pos;
     state.rigid_bodies[body_idx].orientation = saved_orient;
+    state.rigid_bodies[body_idx].resting_normal = saved_contact;
     blocked
 }
 
