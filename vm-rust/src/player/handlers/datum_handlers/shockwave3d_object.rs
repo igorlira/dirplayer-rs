@@ -1859,8 +1859,7 @@ impl Shockwave3dObjectDatumHandlers {
                                         tex_data.extend_from_slice(&(w as u32).to_le_bytes());
                                         tex_data.extend_from_slice(&(h as u32).to_le_bytes());
                                         tex_data.extend_from_slice(&rgba);
-                                        scene.texture_images.insert(s3d_ref.name.clone(), tex_data);
-                                        scene.texture_content_version += 1;
+                                        scene.set_texture_image(s3d_ref.name.clone(), tex_data);
                                     }
                                 }
                             }
@@ -1929,8 +1928,7 @@ impl Shockwave3dObjectDatumHandlers {
                                         tex_data.extend_from_slice(&(w as u32).to_le_bytes());
                                         tex_data.extend_from_slice(&(h as u32).to_le_bytes());
                                         tex_data.extend_from_slice(&rgba);
-                                        scene.texture_images.insert(s3d_ref.name.clone(), tex_data);
-                                        scene.texture_content_version += 1;
+                                        scene.set_texture_image(s3d_ref.name.clone(), tex_data);
                                     }
                                 }
                             }
@@ -5791,7 +5789,7 @@ impl Shockwave3dObjectDatumHandlers {
                                     });
                                 }
                                 scene.clod_meshes.insert(res_name.clone(), meshes);
-                                // Bump BOTH content versions: a `newMesh` +
+                                // Bump mesh content: a `newMesh` +
                                 // `build()` flow inserts into clod_meshes,
                                 // and the renderer's `ensure_member_loaded`
                                 // path checks `mesh_content_version` to
@@ -5801,7 +5799,6 @@ impl Shockwave3dObjectDatumHandlers {
                                 // in `scene.clod_meshes` but never reach the
                                 // GPU — the model renders empty / placeholder.
                                 scene.mesh_content_version += 1;
-                                scene.texture_content_version += 1; // trigger GPU texture re-upload
                             }
                         }
                     }

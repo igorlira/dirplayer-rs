@@ -60,7 +60,7 @@ struct MemberGpuData {
     /// it by ~4 per rebuild against ~364 mesh resources, and the whole set was
     /// re-uploaded to service that. This gives per-resource granularity.
     mesh_signatures: HashMap<Symbol, u64>,
-    /// Per-texture data length at upload time (for incremental re-upload detection)
+    /// Per-image content generation at upload time (including same-size replacements)
     texture_versions: HashMap<Symbol, u64>,
     /// Scene's texture_content_version at last check
     texture_content_version: u64,
@@ -1452,20 +1452,11 @@ void main() {
             // are stored right-side-up). The skyline mesh UVs use the same convention
             // as everything else, and the texture declarations carry no orientation
             // flag, so flip these on upload to render the horizon the right way up.
-            // Same signature `update_textures_incremental` uses: the image's
-            // byte length. Unchanged => hand the existing GPU texture straight
-            // over and skip decode + upload entirely.
-            // Byte length can only prove an image is DIFFERENT, never that it is
-            // the same — a recolour that re-encodes to the same size compares
-            // equal (Heatwave Daytona's selected car rendered black off a stale
-            // texture). So require the scene's own texture_content_version to be
-            // unchanged as well.
-            let data_len = image_data.len() as u64;
-            let tex_content_same = old_gpu
-                .as_ref()
-                .map_or(false, |o| o.texture_content_version == scene.texture_content_version);
-            if let Some(old) = old_gpu.as_mut().filter(|_| tex_content_same) {
-                if old.texture_versions.get(tex_name) == Some(&data_len) {
+            // Reuse an unchanged image even when another texture or mesh was
+            // replaced. Source generations, not byte lengths, identify pixels.
+            let version = scene.texture_image_version(tex_name);
+            if let Some(old) = old_gpu.as_mut() {
+                if old.texture_versions.get(tex_name) == Some(&version) {
                     if let Some(tex) = old.textures.remove(tex_name) {
                         if let Some(sz) = old.texture_sizes.get(tex_name) {
                             texture_sizes.insert(*tex_name, *sz);
@@ -1527,8 +1518,8 @@ void main() {
         let cube_maps = self.detect_and_create_cubemaps(context, scene);
 
         let mut texture_versions = HashMap::new();
-        for (tex_name, image_data) in &scene.texture_images {
-            texture_versions.insert(*tex_name, image_data.len() as u64);
+        for tex_name in scene.texture_images.keys() {
+            texture_versions.insert(*tex_name, scene.texture_image_version(tex_name));
         }
         self.member_data.insert(key, MemberGpuData {
             mesh_groups, mesh_signatures, all_meshes, textures, texture_sizes, cube_maps, inverse_bind_cache,
@@ -1600,11 +1591,8 @@ void main() {
 
         for (tex_name, image_data) in &scene.texture_images {
             let lower = tex_name.as_lower_str();
-            let data_len = image_data.len() as u64;
-            let needs_upload = match gpu_data.texture_versions.get(tex_name) {
-                None => true,
-                Some(&old_len) => old_len != data_len,
-            };
+            let version = scene.texture_image_version(tex_name);
+            let needs_upload = gpu_data.texture_versions.get(tex_name) != Some(&version);
             if needs_upload {
                 let flip_v = lower.contains("skyline");
                 if let Some((tex, w, h, has_alpha, soft_alpha)) = decode_and_upload_texture_impl(context, image_data, flip_v) {
@@ -1619,15 +1607,21 @@ void main() {
                     } else {
                         gpu_data.soft_alpha_textures.remove(tex_name);
                     }
-                    gpu_data.textures.insert(*tex_name, tex);
-                    gpu_data.texture_versions.insert(*tex_name, data_len);
+                    if let Some(old) = gpu_data.textures.insert(*tex_name, tex) {
+                        context.gl().delete_texture(Some(&old));
+                    }
+                    gpu_data.texture_versions.insert(*tex_name, version);
                 }
             }
         }
 
         // Remove GPU textures no longer in the scene
         let scene_keys: std::collections::HashSet<Symbol> = scene.texture_images.keys().copied().collect();
-        gpu_data.textures.retain(|k, _| scene_keys.contains(k));
+        gpu_data.textures.retain(|name, texture| {
+            if scene_keys.contains(name) { return true; }
+            context.gl().delete_texture(Some(texture));
+            false
+        });
         gpu_data.texture_sizes.retain(|k, _| scene_keys.contains(k));
         gpu_data.alpha_textures.retain(|k| scene_keys.contains(k));
         gpu_data.soft_alpha_textures.retain(|k| scene_keys.contains(k));
@@ -6038,3 +6032,6 @@ fn mat4_multiply_col_major(a: &[f32; 16], b: &[f32; 16]) -> [f32; 16] {
     r
 }
 
+#[cfg(all(test, target_arch = "wasm32"))]
+#[path = "texture_cache_tests.rs"]
+mod texture_cache_tests;

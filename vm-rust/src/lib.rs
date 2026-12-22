@@ -1,4 +1,26 @@
 #![allow(static_mut_ref)]
+// Configure the whole library test binary once, across all browser suites.
+#[cfg(all(test, target_arch = "wasm32"))]
+wasm_bindgen_test::wasm_bindgen_test_configure!(run_in_browser);
+
+/// Browser fixtures share one VM slot. DatumRef and ScriptInstanceRef point
+/// into the old player's arenas, which may drop before the fields using them.
+/// Suppress per-entry callbacks during teardown just as DatumAllocator::reset
+/// does. The entire arena is being freed here.
+#[cfg(all(test, target_arch = "wasm32"))]
+fn install_browser_test_player() {
+    use crate::player::{DirPlayer, PLAYER_OPT, allocator::ALLOCATOR_RESETTING};
+
+    let (tx, _) = async_std::channel::unbounded();
+    // SAFETY: browser fixtures run serially, with no live refs across cases.
+    unsafe {
+        ALLOCATOR_RESETTING = true;
+        PLAYER_OPT = None;
+        ALLOCATOR_RESETTING = false;
+        PLAYER_OPT = Some(DirPlayer::new(tx));
+    }
+}
+
 pub mod cursor;
 pub mod io;
 pub mod js_api;
@@ -1516,9 +1538,9 @@ pub fn update_flash_frame(sprite_num: i32, width: u32, height: u32, rgba_data: &
 
             // Off-screen Flash-as-3D-texture (synthetic negative sprite number):
             // route the captured frame into the named W3D texture rather than the
-            // on-stage frame buffer. The incremental texture upload skips re-upload
-            // when the byte length is unchanged, so re-pushing a static SWF frame
-            // every RAF is cheap. See player.flash_texture_targets.
+            // on-stage frame buffer. Identical captures keep their generation;
+            // same-size pixel changes receive a new generation for GPU upload.
+            // See player.flash_texture_targets.
             if let Some((member_ref, tex_name)) = player.flash_texture_targets.get(&key).cloned() {
                 let mut tex_data = Vec::with_capacity(8 + rgba_data.len());
                 tex_data.extend_from_slice(&width.to_le_bytes());
@@ -1527,15 +1549,7 @@ pub fn update_flash_frame(sprite_num: i32, width: u32, height: u32, rgba_data: &
                 if let Some(member) = player.movie.cast_manager.find_mut_member_by_ref(&member_ref) {
                     if let Some(w3d) = member.member_type.as_shockwave3d_mut() {
                         if let Some(scene) = w3d.scene_mut() {
-                            // Only bump the content version when the pixels actually
-                            // change size (cheap static-SWF guard mirroring the
-                            // renderer's length-based incremental check).
-                            let changed = scene.texture_images.get(&Symbol::from_str(&tex_name))
-                                .map_or(true, |old| old.len() != tex_data.len());
-                            scene.texture_images.insert(Symbol::from_str(&tex_name.clone()), tex_data);
-                            if changed {
-                                scene.texture_content_version += 1;
-                            }
+                            scene.set_flash_texture_frame(Symbol::from_str(&tex_name), key, tex_data);
                         }
                     }
                 }
