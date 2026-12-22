@@ -1461,6 +1461,43 @@ pub fn provide_net_task_error(task_id: u32) {
     });
 }
 
+fn store_flash_frame(
+    player: &mut player::DirPlayer,
+    channel: i16,
+    width: u16,
+    height: u16,
+    rgba: &[u8],
+) {
+    use player::bitmap::bitmap::{Bitmap, PaletteRef, get_system_default_palette};
+
+    let existing = player.flash_frame_buffers.get(&channel).copied();
+    if let Some(id) = existing {
+        if let Some(frame) = player.bitmap_manager.get_bitmap(id) {
+            if frame.width == width && frame.height == height && frame.data.len() == rgba.len() {
+                // A static Flash overlay often delivers identical frames.
+                // Mutable access bumps the texture version, so only request
+                // it when pixels changed. Keep the backing storage and matte.
+                if frame.data != rgba {
+                    player.bitmap_manager.get_bitmap_mut(id).unwrap().data.copy_from_slice(rgba);
+                }
+                return;
+            }
+        }
+    }
+
+    let mut frame = Bitmap::new(
+        width, height, 32, 32, 8, PaletteRef::BuiltIn(get_system_default_palette()),
+    );
+    frame.data.copy_from_slice(rgba);
+    frame.use_alpha = true;
+    if let Some(id) = existing {
+        player.bitmap_manager.replace_bitmap(id, frame);
+    } else {
+        let id = player.bitmap_manager.add_bitmap(frame);
+        player.flash_frame_buffers.insert(channel, id);
+    }
+}
+
 /// Receive a rendered Flash frame from JavaScript (Ruffle) and store it as a
 /// per-sprite bitmap. Each Flash sprite has its own Ruffle player instance
 /// (so multiple sprites that share a single Flash cast member can display
@@ -1469,8 +1506,11 @@ pub fn provide_net_task_error(task_id: u32) {
 /// `flash_frame_buffers[sprite_num]` directly.
 #[wasm_bindgen]
 pub fn update_flash_frame(sprite_num: i32, width: u32, height: u32, rgba_data: &[u8]) {
-    use player::bitmap::bitmap::{Bitmap, PaletteRef, get_system_default_palette};
-
+    // Respect Bitmap::new's allocation limit before converting to u16.
+    if width > u16::MAX as u32 || height > u16::MAX as u32 || width * height > 8192 * 8192 {
+        warn!("update_flash_frame: invalid dimensions {}x{}", width, height);
+        return;
+    }
     let expected_len = (width * height * 4) as usize;
     if rgba_data.len() != expected_len {
         warn!(
@@ -1479,17 +1519,6 @@ pub fn update_flash_frame(sprite_num: i32, width: u32, height: u32, rgba_data: &
         );
         return;
     }
-
-    let mut bitmap = Bitmap::new(
-        width as u16,
-        height as u16,
-        32,
-        32,
-        8, // alpha depth
-        PaletteRef::BuiltIn(get_system_default_palette()),
-    );
-    bitmap.data = rgba_data.to_vec();
-    bitmap.use_alpha = true;
 
     unsafe {
         // Nested `#movie` sub-player Flash: a synthetic key encodes
@@ -1501,12 +1530,7 @@ pub fn update_flash_frame(sprite_num: i32, width: u32, height: u32, rgba_data: &
                 .get_mut(pid.wrapping_sub(1))
                 .and_then(|o| o.as_mut())
             {
-                if let Some(&existing_ref) = sub.flash_frame_buffers.get(&ch) {
-                    sub.bitmap_manager.replace_bitmap(existing_ref, bitmap);
-                } else {
-                    let bitmap_ref = sub.bitmap_manager.add_bitmap(bitmap);
-                    sub.flash_frame_buffers.insert(ch, bitmap_ref);
-                }
+                store_flash_frame(sub, ch, width as u16, height as u16, rgba_data);
             }
             return;
         }
@@ -1542,14 +1566,51 @@ pub fn update_flash_frame(sprite_num: i32, width: u32, height: u32, rgba_data: &
                 return;
             }
 
-            if let Some(&existing_ref) = player.flash_frame_buffers.get(&key) {
-                // Replace existing bitmap to reuse the BitmapRef.
-                player.bitmap_manager.replace_bitmap(existing_ref, bitmap);
-            } else {
-                let bitmap_ref = player.bitmap_manager.add_bitmap(bitmap);
-                player.flash_frame_buffers.insert(key, bitmap_ref);
-            }
+            store_flash_frame(player, key, width as u16, height as u16, rgba_data);
         }
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod flash_frame_tests {
+    use super::store_flash_frame;
+    use crate::player::{DirPlayer, bitmap::palette_map::PaletteMap, symbols::symbol_table::init_symbol_table};
+    use crate::rendering_gpu::webgl2::WebGL2Renderer;
+
+    #[test]
+    fn flash_frames_reuse_storage_but_invalidate_changed_textures() {
+        init_symbol_table();
+        let (tx, _rx) = async_std::channel::unbounded();
+        let mut player = DirPlayer::new(tx);
+        let mut pixels = [255, 255, 255, 255, 21, 37, 54, 128];
+        store_flash_frame(&mut player, 3, 2, 1, &pixels);
+        let id = player.flash_frame_buffers[&3];
+        let frame = player.bitmap_manager.get_bitmap(id).unwrap();
+        let ptr = frame.data.as_ptr();
+        let version = frame.version;
+        // Untinted Flash uploads bypass conversion, including when ink 36
+        // would normally make an opaque white background transparent.
+        for ink in [0, 8, 36] {
+            let rgba = WebGL2Renderer::bitmap_to_rgba(
+                frame, &PaletteMap::new(), ink, None, Some((255, 255, 255)), None, (0, 0), true,
+            );
+            assert_eq!(rgba, pixels);
+        }
+        store_flash_frame(&mut player, 3, 2, 1, &pixels);
+        assert_eq!(player.bitmap_manager.get_bitmap(id).unwrap().version, version);
+        pixels[7] = 0;
+        store_flash_frame(&mut player, 3, 2, 1, &pixels);
+        let frame = player.bitmap_manager.get_bitmap(id).unwrap();
+        assert_eq!(frame.version, version + 1);
+        assert_eq!(frame.data.as_ptr(), ptr);
+        assert_eq!(frame.data, pixels);
+
+        // Same byte count, different dimensions. Keep the sprite's handle.
+        store_flash_frame(&mut player, 3, 1, 2, &pixels);
+        assert_eq!(player.flash_frame_buffers[&3], id);
+        let resized = player.bitmap_manager.get_bitmap(id).unwrap();
+        assert_eq!((resized.width, resized.height), (1, 2));
+        assert_eq!(resized.version, version + 2);
     }
 }
 
