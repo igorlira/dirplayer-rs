@@ -798,9 +798,9 @@ impl BuiltInHandlerManager {
     /// method-form `member.importFileInto(...)` (forwarded from
     /// `CastMemberRefHandlers::call_async` with the receiver prepended).
     ///
-    /// v1 only handles bitmap members: PNG/JPG/GIF/etc. (anything the
-    /// `image` crate decodes) → a 32-bit RGBA Bitmap that replaces the
-    /// existing BitmapRef. The fetch goes through `NetManager`, so URLs
+    /// Images are decoded to 32-bit RGBA for bitmap members or empty
+    /// numbered cast slots. Existing sound members receive the raw bytes.
+    /// The fetch goes through `NetManager`, so URLs
     /// are resolved against `base_path` and respect any `override_base_path`
     /// (the fake-movie-root used by tests). Returns Director's documented
     /// integer status: 0 = success, negative = failure.
@@ -859,16 +859,25 @@ impl BuiltInHandlerManager {
         // Determine the target member kind up front so we don't fetch for a
         // member type we can't import into. importFileInto replaces a member's
         // content with the named file (Director 11.5 Scripting Dictionary,
-        // `importFileInto()`); we support bitmap and sound members.
+        // `importFileInto()`). A numbered empty slot can receive an image.
         enum ImportTarget {
             Bitmap(crate::player::bitmap::manager::BitmapRef),
+            EmptySlot,
             Sound,
         }
         let import_target = reserve_player_ref(|player| {
-            let member = player.movie.cast_manager.find_member_by_ref(&member_ref);
+            let casts = &player.movie.cast_manager;
+            let member = casts.find_member_by_ref(&member_ref);
             match member.map(|m| &m.member_type) {
                 Some(CastMemberType::Bitmap(b)) => Some(ImportTarget::Bitmap(b.image_ref)),
                 Some(CastMemberType::Sound(_)) => Some(ImportTarget::Sound),
+                // Slot zero is reserved. A member number occupies the low 16 bits.
+                None if member_ref.cast_lib > 0
+                    && (1..=i32::from(u16::MAX)).contains(&member_ref.cast_member)
+                    && casts.get_cast_or_null(member_ref.cast_lib as u32).is_some() =>
+                {
+                    Some(ImportTarget::EmptySlot)
+                }
                 _ => None,
             }
         });
@@ -876,7 +885,7 @@ impl BuiltInHandlerManager {
             Some(t) => t,
             None => {
                 warn!(
-                    "importFileInto: member ({}, {}) is not a bitmap or sound (v1 scope)",
+                    "importFileInto: member ({}, {}) is not a bitmap, sound or empty cast slot",
                     member_ref.cast_lib, member_ref.cast_member
                 );
                 return reserve_player_mut(|player| Ok(player.alloc_datum(Datum::Int(-2))));
@@ -887,12 +896,9 @@ impl BuiltInHandlerManager {
         let task_id = reserve_player_mut(|player| {
             player.net_manager.preload_net_thing(file_or_url.clone())
         });
-        {
-            let player = unsafe { crate::player::player_mut() };
-            if !player.net_manager.is_task_done(Some(task_id)) {
-                player.net_manager.await_task(task_id).await;
-            }
-        }
+        // Release the player borrow before yielding to other Lingo handlers.
+        let ready = reserve_player_mut(|player| player.net_manager.create_task_future(task_id));
+        ready.await;
         let bytes = reserve_player_ref(|player| {
             player.net_manager.get_task_result(Some(task_id))
         });
@@ -914,7 +920,8 @@ impl BuiltInHandlerManager {
         // what it expects — no eager decode here. Sample metadata stays at
         // defaults until the browser decodes the buffer at play time.
         let existing_bitmap_ref = match import_target {
-            ImportTarget::Bitmap(r) => r,
+            ImportTarget::Bitmap(r) => Some(r),
+            ImportTarget::EmptySlot => None,
             ImportTarget::Sound => {
                 use crate::director::chunks::sound::SoundChunk;
                 let byte_len = bytes.len();
@@ -949,7 +956,9 @@ impl BuiltInHandlerManager {
                 return reserve_player_mut(|player| Ok(player.alloc_datum(Datum::Int(-120))));
             }
         };
-        let (w, h) = (img.width() as u16, img.height() as u16);
+        let (Ok(w), Ok(h)) = (u16::try_from(img.width()), u16::try_from(img.height())) else {
+            return reserve_player_mut(|player| Ok(player.alloc_datum(Datum::Int(-120))));
+        };
         if w == 0 || h == 0 {
             return reserve_player_mut(|player| Ok(player.alloc_datum(Datum::Int(-120))));
         }
@@ -966,33 +975,56 @@ impl BuiltInHandlerManager {
         bitmap.data = rgba;
         bitmap.trim_white_space = trim_white_space;
 
-        debug!(
-            "importFileInto: imported '{}' ({}x{}) into member ({}, {})",
-            file_or_url, w, h, member_ref.cast_lib, member_ref.cast_member
-        );
-
         reserve_player_mut(|player| {
+            // Create only after decoding succeeds. While fetching, the cast may
+            // have gone away or another script may have taken this slot.
+            let casts = &mut player.movie.cast_manager;
+            if existing_bitmap_ref.is_none() {
+                let lib = member_ref.cast_lib as u32;
+                let slot = member_ref.cast_member as u32;
+                let Some(cast) = casts.get_cast_or_null(lib) else {
+                    return Ok(player.alloc_datum(Datum::Int(-2)));
+                };
+                if cast.find_member_by_number(slot).is_some() {
+                    return Ok(player.alloc_datum(Datum::Int(-2)));
+                }
+                casts.get_cast_mut(lib).create_member_at(
+                    slot, "bitmap", &mut player.bitmap_manager,
+                )?;
+                casts.invalidate_member_name_cache();
+                casts.queue_texture_invalidation(member_ref);
+            }
+
             // Mirror new dimensions into the BitmapMember's info so getters
             // like `member.width` / `member.height` return the imported size.
-            if let Some(member) = player.movie.cast_manager.find_mut_member_by_ref(&member_ref) {
-                if let CastMemberType::Bitmap(b) = &mut member.member_type {
-                    b.info.width = w;
-                    b.info.height = h;
-                    b.info.bit_depth = 32;
-                    b.info.pitch = w.saturating_mul(4);
-                    b.info.trim_white_space = trim_white_space;
-                    // Director centers a bitmap member's regPoint on its image
-                    // when content is (re)imported — the same rule the
-                    // `member.image = ...` setter applies. Without this, a
-                    // `new(#bitmap)` member filled via importFileInto keeps its
-                    // (0,0) regPoint, so its sprite renders offset by half the
-                    // image. (Tetris imports bgpicture.jpg into member 18 and its
-                    // full-stage sprite drew shifted down-right by ~180x200.)
-                    b.reg_point = ((w as i32 / 2) as i16, (h as i32 / 2) as i16);
-                }
-                member.reg_point = (w as i32 / 2, h as i32 / 2);
+            let Some(member) = casts.find_member_by_ref_mut(&member_ref) else {
+                return Ok(player.alloc_datum(Datum::Int(-2)));
+            };
+            let Some(b) = member.member_type.as_bitmap_mut() else {
+                return Ok(player.alloc_datum(Datum::Int(-2)));
+            };
+            if existing_bitmap_ref.is_some_and(|id| id != b.image_ref) {
+                return Ok(player.alloc_datum(Datum::Int(-2)));
             }
-            player.bitmap_manager.replace_bitmap(existing_bitmap_ref, bitmap);
+            b.info.width = w;
+            b.info.height = h;
+            b.info.bit_depth = 32;
+            b.info.pitch = w.saturating_mul(4);
+            b.info.trim_white_space = trim_white_space;
+            // Director centers a bitmap member's regPoint on its image
+            // when content is (re)imported — the same rule the
+            // `member.image = ...` setter applies. Without this, a
+            // `new(#bitmap)` member filled via importFileInto keeps its
+            // (0,0) regPoint, so its sprite renders offset by half the
+            // image. (Tetris imports bgpicture.jpg into member 18 and its
+            // full-stage sprite drew shifted down-right by ~180x200.)
+            b.reg_point = ((w as i32 / 2) as i16, (h as i32 / 2) as i16);
+            member.reg_point = (w as i32 / 2, h as i32 / 2);
+            player.bitmap_manager.replace_bitmap(b.image_ref, bitmap);
+            debug!(
+                "importFileInto: imported '{}' ({}x{}) into member ({}, {})",
+                file_or_url, w, h, member_ref.cast_lib, member_ref.cast_member
+            );
             JsApi::dispatch_cast_member_changed(member_ref.clone());
             Ok(player.alloc_datum(Datum::Int(0)))
         })
