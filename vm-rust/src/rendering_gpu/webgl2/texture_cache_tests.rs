@@ -201,7 +201,6 @@ fn captured_flash_frames_with_equal_dimensions_reach_the_gpu() {
     use crate::{
         director::enums::Shockwave3dInfo,
         player::{
-            DirPlayer, PLAYER_OPT,
             cast_lib::{CastLib, CastLibState, CastMemberRef},
             cast_member::{CastMember, CastMemberType, Shockwave3dMember, Shockwave3dRuntimeState},
             reserve_player_mut,
@@ -209,10 +208,7 @@ fn captured_flash_frames_with_equal_dimensions_reach_the_gpu() {
     };
     let context = context();
     installTextureTestAudioContext();
-    let (tx, _) = async_std::channel::unbounded();
-    unsafe {
-        PLAYER_OPT = Some(DirPlayer::new(tx));
-    }
+    crate::install_browser_test_player();
     let name = Symbol::from_str("flash-paint");
     let member_ref = CastMemberRef {
         cast_lib: 1,
