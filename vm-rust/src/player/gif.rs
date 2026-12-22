@@ -445,6 +445,7 @@ mod control_tests {
         assert_eq!(a.current, 1);
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_movie_change_forgets_every_animation() {
         crate::player::init_symbol_table();

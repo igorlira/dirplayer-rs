@@ -1230,7 +1230,7 @@ function getVariable(spriteNum: number, path: string): string | null {
  * Set a Flash variable on a Ruffle instance.
  * Called from WASM via window.dirplayer_ruffleSetVariable.
  */
-function setVariable(spriteNum: number, path: string, value: string): boolean {
+function setVariable(spriteNum: number, path: string, value: unknown): boolean {
   const key = instanceKey(spriteNum);
   const instance = instances.get(key);
   // The instance may not exist / be ready yet: a script can push values into
@@ -1277,7 +1277,7 @@ type PendingOp =
   | { kind: 'play' }
   | { kind: 'stop' }
   | { kind: 'rewind' }
-  | { kind: 'setVariable'; path: string; value: string }
+  | { kind: 'setVariable'; path: string; value: unknown }
   | { kind: 'callFunction'; path: string; argsXml: string };
 const pendingOps = new Map<number, PendingOp[]>();
 

@@ -1,0 +1,2 @@
+Command: node_modules/.bin/tsc --noEmit
+Exit status: 0 (no diagnostics).

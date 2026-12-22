@@ -213,7 +213,7 @@ export function bridgeGetVariableSync(
 export function bridgeSetVariableSync(
   playerId: string,
   path: string,
-  value: string,
+  value: unknown,
 ): boolean {
   const r = bridgeCallSync({
     method: 'setVariableSync',

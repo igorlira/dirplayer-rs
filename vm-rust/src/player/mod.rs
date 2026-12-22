@@ -8081,7 +8081,7 @@ mod interp_bench {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod cursor_reset_tests {
     use super::*;
     use crate::player::testing::{run_test, TestPlayer};
@@ -8104,7 +8104,7 @@ mod cursor_reset_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_arch = "wasm32")))]
 mod handler_gap_tests {
     use super::*;
     use crate::player::testing::{run_test, TestPlayer};

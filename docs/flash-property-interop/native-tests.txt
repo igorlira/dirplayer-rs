@@ -1,0 +1,14 @@
+Recorded 2026-12-22, macOS Apple Silicon; rustc 1.91.1, Node v26.13.1.
+
+Command: cargo test --verbose --manifest-path vm-rust/Cargo.toml -- --skip e2e
+Default test concurrency. Exit status: 0. Excerpt below omits existing compiler warnings.
+
+test player::handlers::datum_handlers::flash_object::property_value_tests::booleans_remain_numeric_and_other_values_keep_the_legacy_fallback ... ok
+test player::handlers::datum_handlers::flash_object::property_value_tests::numeric_awards_remain_numbers_across_repeated_assignments ... ok
+test player::handlers::datum_handlers::flash_object::property_value_tests::numeric_looking_strings_keep_their_text_and_type ... ok
+test result: ok. 124 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.98s
+test result: ok. 99 passed; 0 failed; 2 ignored; 0 measured; 1 filtered out; finished in 0.01s
+test result: ok. 0 passed; 0 failed; 15 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 5 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s

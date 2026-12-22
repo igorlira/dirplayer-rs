@@ -1,0 +1,17 @@
+Command: CI=true npm test -- --watch=false --runInBand --runTestsByPath src/services/flashPropertyInterop.test.ts
+Exit status: 0
+
+PASS src/services/flashPropertyInterop.test.ts
+  ✓ ready direct calls preserve 359 without string coercion (2 ms)
+  ✓ ready direct calls preserve -1.25 without string coercion
+  ✓ ready direct calls preserve "00359" without string coercion (1 ms)
+  ✓ writes queued before instance creation retain their order and scalar types (9 ms)
+  ✓ extension sync transport preserves 359 in the host request (1 ms)
+  ✓ extension sync transport preserves -1.25 in the host request (1 ms)
+  ✓ extension sync transport preserves "00359" in the host request
+
+Test Suites: 1 passed, 1 total
+Tests:       7 passed, 7 total
+Snapshots:   0 total
+Time:        0.895 s, estimated 1 s
+Ran all test suites within paths "src/services/flashPropertyInterop.test.ts".

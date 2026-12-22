@@ -1,0 +1,7 @@
+running 4 tests
+test player::handlers::datum_handlers::flash_object::flash_property_tests::unknown_flash_sprite_properties_reach_the_root_but_declared_behavior_properties_win ... ok
+test player::handlers::datum_handlers::flash_object::flash_property_tests::text_evaluator_reads_and_writes_flash_array_indices ... ok
+test player::handlers::datum_handlers::flash_object::flash_property_tests::numeric_assignments_cross_wasm_as_numbers_while_strings_stay_strings ... ok
+test player::handlers::datum_handlers::flash_object::flash_property_tests::flash_subscripts_are_zero_based_and_preserve_literal_key_case ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 filtered out; finished in 0.07s

@@ -10,7 +10,7 @@ use crate::{
     director::{
         chunks::score::{FrameLabel, ScoreFrameChannelData, SoundChannelData, TempoChannelData},
         file::DirectorFile,
-        lingo::datum::{Datum, DatumType, datum_bool},
+        lingo::datum::{Datum, DatumType, FlashObjectRef, datum_bool},
     },
     js_api::JsApi,
     player::{bitmap::{bitmap::{PaletteRef, get_system_default_palette}, drawing::should_matte_hit_test, palette::SYSTEM_WIN_PALETTE}, events::dispatch_event_endsprite_for_score, handlers::datum_handlers::player_call_datum_handler, score_keyframes::{
@@ -26,6 +26,7 @@ use super::{
     geometry::{IntRect, IntRectTuple},
     handlers::datum_handlers::{
         cast_member_ref::CastMemberRefHandlers,
+        flash_object::FlashObjectDatumHandlers,
         script::ScriptDatumHandlers,
         sound_channel::SoundStatus,
     },
@@ -3640,6 +3641,17 @@ impl Score {
     }
 }
 
+fn sprite_flash_root(player: &DirPlayer, sprite: &Sprite, sprite_id: i16) -> Option<Datum> {
+    let member_ref = sprite.member.as_ref()?;
+    let member = player.movie.cast_manager.find_member_by_ref(member_ref)?;
+    if !matches!(&member.member_type, CastMemberType::Flash(_)) {
+        return None;
+    }
+    Some(Datum::FlashObjectRef(FlashObjectRef::from_path_with_sprite(
+        "_level0", member_ref.cast_lib, member_ref.cast_member, sprite_id as i32,
+    )))
+}
+
 pub fn sprite_get_prop(
     player: &mut DirPlayer,
     sprite_id: i16,
@@ -4105,6 +4117,13 @@ pub fn sprite_get_prop(
                 }
 
                 None => {
+                    if let Some(root) = sprite.and_then(|s| sprite_flash_root(player, s, sprite_id)) {
+                        let root_ref = player.alloc_datum(root);
+                        let value_ref = FlashObjectDatumHandlers::get_prop_with_player(
+                            player, &root_ref, prop_name.as_str(),
+                        )?;
+                        return Ok(player.get_datum(&value_ref).clone());
+                    }
                     // Unknown sprite props may be custom behavior properties — return VOID
                     warn!(
                         "Unknown sprite prop '{}' — returning VOID", prop_name
@@ -5277,58 +5296,73 @@ pub fn sprite_set_prop(sprite_id: i16, prop_name: Symbol, value: Datum) -> Resul
                 Ok(())
             },
         ),       
-        _ => borrow_sprite_mut(
-            sprite_id,
-            |_| {},
-            |sprite, _| {
-                // First pass: try to set on a behavior that already declares/has the property
-                let first_pass = sprite
-                    .script_instance_list
-                    .iter()
-                    .find_map(|behavior| {
-                        reserve_player_mut(|player| {
-                            let value_ref = player.alloc_datum(value.clone());
-                            match script_set_prop(
-                                player,
-                                behavior,
-                                prop_name,
-                                &value_ref,
-                                true,
-                            ) {
-                                Ok(_) => Some(Ok(())),
-                                Err(_) => None,
-                            }
-                        })
-                    });
-                match first_pass {
-                    Some(r) => r,
-                    None => {
-                        // No behavior declares this property. Director allows dynamic
-                        // creation of behavior properties via assignment, so create it
-                        // on the first behavior (e.g. cs `sprite(N).pCustomData = ...`
-                        // on a sprite whose only behavior doesn't declare pCustomData).
-                        if let Some(first_behavior) = sprite.script_instance_list.first().cloned() {
+        _ => {
+            let flash_root = borrow_sprite_mut(
+                sprite_id,
+                |player| {
+                    player.movie.score.get_sprite(sprite_id)
+                        .and_then(|sprite| sprite_flash_root(player, sprite, sprite_id))
+                },
+                |sprite, flash_root| {
+                    // First pass: try to set on a behavior that already declares/has the property
+                    let first_pass = sprite
+                        .script_instance_list
+                        .iter()
+                        .find_map(|behavior| {
                             reserve_player_mut(|player| {
                                 let value_ref = player.alloc_datum(value.clone());
-                                script_set_prop(
+                                match script_set_prop(
                                     player,
-                                    &first_behavior,
+                                    behavior,
                                     prop_name,
                                     &value_ref,
-                                    false,
-                                )
+                                    true,
+                                ) {
+                                    Ok(_) => Some(Ok(())),
+                                    Err(_) => None,
+                                }
                             })
-                        } else {
-                            eprintln!(
-                                "Warning: Cannot set prop {} of sprite (no behaviors)",
-                                prop_name
-                            );
-                            Ok(())
+                        });
+                    match (first_pass, flash_root) {
+                        (Some(result), _) => result.map(|_| None),
+                        (None, Some(root)) => Ok(Some(root)),
+                        (None, None) => {
+                            // No behavior declares this property. Director allows dynamic
+                            // creation of behavior properties via assignment, so create it
+                            // on the first behavior (e.g. cs `sprite(N).pCustomData = ...`
+                            // on a sprite whose only behavior doesn't declare pCustomData).
+                            if let Some(first_behavior) = sprite.script_instance_list.first().cloned() {
+                                reserve_player_mut(|player| {
+                                    let value_ref = player.alloc_datum(value.clone());
+                                    script_set_prop(
+                                        player,
+                                        &first_behavior,
+                                        prop_name,
+                                        &value_ref,
+                                        false,
+                                    ).map(|_| None)
+                                })
+                            } else {
+                                eprintln!(
+                                    "Warning: Cannot set prop {} of sprite (no behaviors)",
+                                    prop_name
+                                );
+                                Ok(None)
+                            }
                         }
                     }
-                }
-            },
-        ),
+                },
+            )?;
+            // Release the sprite borrow before entering the Flash bridge.
+            if let Some(root) = flash_root {
+                reserve_player_mut(|player| {
+                    let root_ref = player.alloc_datum(root);
+                    FlashObjectDatumHandlers::set_prop_with_player(player, &root_ref, prop_name.as_str(), &value)
+                })
+            } else {
+                Ok(())
+            }
+        },
     };
     if result.is_ok() {
         // Mark the channel as script-written. `begin_sprites` clears this right
