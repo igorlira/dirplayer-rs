@@ -397,9 +397,19 @@ impl SoundChannelDatumHandlers {
         datum: &DatumRef,
         member_ref: &DatumRef,
     ) -> Result<(), ScriptError> {
+        use crate::player::cast_lib::INVALID_CAST_MEMBER_REF;
+
         debug!("🎵 handle_play_member() - Playing member directly");
 
         let channel_rc = Self::get_sound_channel_mut(player, datum)?;
+
+        // A failed member(name) lookup returns (-1, -1). On the Run plays
+        // a real explosion and then requests a second, absent effect. Ignore
+        // that missing cue before interrupting playback or clearing the queue.
+        if matches!(player.get_datum(member_ref), Datum::CastMember(INVALID_CAST_MEMBER_REF)) {
+            warn!("sound.play ignored an unresolved cast member");
+            return Ok(());
+        }
 
         // Clear any playlist and play this member directly
         {
@@ -4641,5 +4651,48 @@ mod fade_tests {
         assert!((ch.fade_duration - 1.0).abs() < 1e-9);
         ch.fade_in(250, 1.0);
         assert!((ch.fade_duration - 0.25).abs() < 1e-9);
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod play_member_tests {
+    use super::*;
+    use crate::player::{cast_lib::CastMemberRef, symbols::symbol_table::init_symbol_table};
+
+    #[test]
+    fn missing_member_play_preserves_current_sound_and_playlist() {
+        use crate::player::cast_lib::INVALID_CAST_MEMBER_REF;
+
+        init_symbol_table();
+        let (tx, _rx) = async_std::channel::unbounded();
+        let mut player = DirPlayer::new(tx);
+        let channel = player.get_sound_channel(8).unwrap();
+        let missing = player.alloc_datum(Datum::CastMember(INVALID_CAST_MEMBER_REF));
+        let existing = player.alloc_datum(Datum::CastMember(CastMemberRef {
+            cast_lib: 2,
+            cast_member: 1,
+        }));
+        let ch = player.sound_manager.get_channel(7).unwrap();
+        {
+            let mut ch = ch.borrow_mut();
+            ch.status = SoundStatus::Playing;
+            ch.playlist.push(existing.clone());
+            ch.playlist_segments.push(SoundSegment {
+                member_ref: existing.clone(),
+                loop_count: 2,
+                loops_remaining: 1,
+            });
+            ch.current_segment_index = Some(0);
+        }
+        let generation = *ch.borrow().decode_generation.borrow();
+
+        SoundChannelDatumHandlers::handle_play_member(&mut player, &channel, &missing).unwrap();
+
+        let ch = ch.borrow();
+        assert_eq!(ch.status, SoundStatus::Playing);
+        assert_eq!(*ch.decode_generation.borrow(), generation);
+        assert_eq!(ch.playlist, vec![existing.clone()]);
+        assert_eq!(ch.current_segment_index, Some(0));
+        assert_eq!(ch.playlist_segments[0].member_ref, existing);
     }
 }
