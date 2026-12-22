@@ -23,6 +23,7 @@ use crate::{
 use super::datum_handlers::{
     cast_member_ref::CastMemberRefHandlers,
     date::DateObject,
+    flash_object::{FlashObjectDatumHandlers, flash_subscript_key},
     list_handlers::ListDatumHandlers,
     player_call_datum_handler,
     prop_list::{PropListDatumHandlers, PropListUtils},
@@ -111,6 +112,11 @@ impl TypeUtils {
         // formatted there rather than eagerly here — this ran a full
         // `format_datum` (and its heap allocation) on EVERY subscript read.
         let result = match datum {
+            Datum::FlashObjectRef(_) => {
+                // Flash arrays keep ActionScript's zero-based property keys.
+                let key = flash_subscript_key(prop_key)?;
+                FlashObjectDatumHandlers::get_prop_with_player(player, datum_ref, &key)?
+            }
             Datum::PropList(prop_list, is_sorted) => PropListUtils::get_prop(
                 prop_list,
                 prop_key_ref,
@@ -328,6 +334,11 @@ impl TypeUtils {
     ) -> Result<(), ScriptError> {
         let datum_type = player.get_datum(datum_ref).type_enum();
         match datum_type {
+            DatumType::FlashObjectRef => {
+                let key = flash_subscript_key(player.get_datum(prop_key_ref))?;
+                let value = player.get_datum(value_ref).clone();
+                FlashObjectDatumHandlers::set_prop_with_player(player, datum_ref, &key, &value)
+            }
             DatumType::PropList => {
                 PropListUtils::set_prop(datum_ref, prop_key_ref, value_ref, player, false)
             }

@@ -3,7 +3,7 @@ use std::collections::VecDeque;
 use crate::{
     director::lingo::datum::{Datum, FlashObjectRef},
     player::{
-        DatumRef, ScriptError, handlers::datum_handlers::date::DateObject, reserve_player_mut, symbols::{builtin::BuiltInSymbol, symbol::Symbol}
+        DatumRef, DirPlayer, ScriptError, handlers::datum_handlers::date::DateObject, reserve_player_mut, symbols::{builtin::BuiltInSymbol, symbol::Symbol}
     }
 };
 use wasm_bindgen::prelude::*;
@@ -22,7 +22,7 @@ extern "C" {
     fn ruffle_get_variable_global(sprite_num: i32, path: &str) -> Result<JsValue, JsValue>;
 
     #[wasm_bindgen(js_name = "dirplayer_ruffleSetVariable", catch)]
-    fn ruffle_set_variable_global(sprite_num: i32, path: &str, value: &str) -> Result<JsValue, JsValue>;
+    fn ruffle_set_variable_global(sprite_num: i32, path: &str, value: &JsValue) -> Result<JsValue, JsValue>;
 
     #[wasm_bindgen(js_name = "dirplayer_ruffleCallFunction", catch)]
     fn ruffle_call_function_global(sprite_num: i32, path: &str, args_xml: &str) -> Result<JsValue, JsValue>;
@@ -67,6 +67,17 @@ pub fn resolve_flash_sprite(flash_ref: &FlashObjectRef) -> Option<i32> {
     find_sprite_for_flash_member(flash_ref.cast_lib, flash_ref.cast_member)
 }
 
+#[cfg(target_arch = "wasm32")]
+fn resolve_flash_sprite_in_player(player: &DirPlayer, flash_ref: &FlashObjectRef) -> Option<i32> {
+    flash_ref.bound_sprite().or_else(|| {
+        player.movie.score.channels.iter().find_map(|channel| {
+            let member = channel.sprite.member.as_ref()?;
+            (member.cast_lib == flash_ref.cast_lib && member.cast_member == flash_ref.cast_member)
+                .then_some(channel.number as i32)
+        })
+    })
+}
+
 pub fn find_sprite_for_flash_member(cast_lib: i32, cast_member: i32) -> Option<i32> {
     crate::player::reserve_player_ref(|player| {
         for channel in &player.movie.score.channels {
@@ -89,47 +100,59 @@ pub struct FlashObjectDatumHandlers {}
 
 impl FlashObjectDatumHandlers {
     pub fn get_prop(obj_ref: &DatumRef, prop_name: &str) -> Result<DatumRef, ScriptError> {
-        reserve_player_mut(|player| {
-            let obj_datum = player.get_datum(obj_ref);
+        reserve_player_mut(|player| Self::get_prop_with_player(player, obj_ref, prop_name))
+    }
 
-            if let Datum::FlashObjectRef(flash_ref) = obj_datum {
-                let full_path = format!("{}.{}", flash_ref.path, prop_name);
-                let sprite_num = match resolve_flash_sprite(flash_ref) {
-                    Some(n) => n,
-                    None => return Ok(player.alloc_datum(Datum::Void)),
-                };
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn get_prop_with_player(_: &mut DirPlayer, _: &DatumRef, _: &str) -> Result<DatumRef, ScriptError> {
+        Err(ScriptError::new("Flash properties require the browser Ruffle runtime".into()))
+    }
 
-                match ruffle_get_variable_global(sprite_num, &full_path) {
-                    Ok(result) => {
-                        if result.is_null() || result.is_undefined() {
-                            Ok(player.alloc_datum(Datum::Void))
-                        } else if let Some(s) = result.as_string() {
-                            Ok(player.alloc_datum(Datum::String(s)))
-                        } else if let Some(n) = result.as_f64() {
-                            if n.fract() == 0.0 && n >= i32::MIN as f64 && n <= i32::MAX as f64 {
-                                Ok(player.alloc_datum(Datum::Int(n as i32)))
-                            } else {
-                                Ok(player.alloc_datum(Datum::Float(n)))
-                            }
-                        } else if let Some(b) = result.as_bool() {
-                            Ok(player.alloc_datum(Datum::Int(if b { 1 } else { 0 })))
+    #[cfg(target_arch = "wasm32")]
+    pub fn get_prop_with_player(
+        player: &mut DirPlayer,
+        obj_ref: &DatumRef,
+        prop_name: &str,
+    ) -> Result<DatumRef, ScriptError> {
+        let obj_datum = player.get_datum(obj_ref).clone();
+
+        if let Datum::FlashObjectRef(flash_ref) = obj_datum {
+            let full_path = format!("{}.{}", flash_ref.path, prop_name);
+            let sprite_num = match resolve_flash_sprite_in_player(player, &flash_ref) {
+                Some(n) => n,
+                None => return Ok(player.alloc_datum(Datum::Void)),
+            };
+
+            match ruffle_get_variable_global(sprite_num, &full_path) {
+                Ok(result) => {
+                    if result.is_null() || result.is_undefined() {
+                        Ok(player.alloc_datum(Datum::Void))
+                    } else if let Some(s) = result.as_string() {
+                        Ok(player.alloc_datum(Datum::String(s)))
+                    } else if let Some(n) = result.as_f64() {
+                        if n.fract() == 0.0 && n >= i32::MIN as f64 && n <= i32::MAX as f64 {
+                            Ok(player.alloc_datum(Datum::Int(n as i32)))
                         } else {
-                            // Carry the sprite binding onto the derived handle so
-                            // chained access (gDemoFlash.foo.bar) stays bound to
-                            // the same sprite.
-                            let new_flash_ref = FlashObjectRef::from_path_with_sprite(&full_path, flash_ref.cast_lib, flash_ref.cast_member, flash_ref.instance_id as i32);
-                            Ok(player.alloc_datum(Datum::FlashObjectRef(new_flash_ref)))
+                            Ok(player.alloc_datum(Datum::Float(n)))
                         }
-                    }
-                    Err(_) => {
-                        let new_flash_ref = FlashObjectRef::from_path_with_member(&full_path, flash_ref.cast_lib, flash_ref.cast_member);
+                    } else if let Some(b) = result.as_bool() {
+                        Ok(player.alloc_datum(Datum::Int(if b { 1 } else { 0 })))
+                    } else {
+                        // Carry the sprite binding onto the derived handle so
+                        // chained access (gDemoFlash.foo.bar) stays bound to
+                        // the same sprite.
+                        let new_flash_ref = FlashObjectRef::from_path_with_sprite(&full_path, flash_ref.cast_lib, flash_ref.cast_member, flash_ref.instance_id as i32);
                         Ok(player.alloc_datum(Datum::FlashObjectRef(new_flash_ref)))
                     }
                 }
-            } else {
-                Err(ScriptError::new("Expected FlashObjectRef, got different datum type".to_string()))
+                Err(_) => {
+                    let new_flash_ref = FlashObjectRef::from_path_with_member(&full_path, flash_ref.cast_lib, flash_ref.cast_member);
+                    Ok(player.alloc_datum(Datum::FlashObjectRef(new_flash_ref)))
+                }
             }
-        })
+        } else {
+            Err(ScriptError::new("Expected FlashObjectRef, got different datum type".to_string()))
+        }
     }
 
     pub fn call(
@@ -215,39 +238,169 @@ impl FlashObjectDatumHandlers {
         prop_name: Symbol,
         value: &Datum,
     ) -> Result<(), ScriptError> {
-        reserve_player_mut(|player| {
-            let flash_ref = {
-                let datum_value = player.get_datum(datum);
-                if let Some(flash_ref) = datum_value.as_flash_object() {
-                    flash_ref.clone()
-                } else {
-                    return Err(ScriptError::new("Not a Flash object".to_string()));
-                }
-            };
-
-            let prop_path = format!("{}.{}", flash_ref.path, prop_name);
-            let value_str = match value {
-                Datum::Int(i) => i.to_string(),
-                Datum::Float(f) => f.to_string(),
-                Datum::String(s) => s.clone(),
-                Datum::Void => "null".to_string(),
-                _ => "null".to_string(),
-            };
-
-            let sprite_num = match resolve_flash_sprite(&flash_ref) {
-                Some(n) => n,
-                None => return Err(ScriptError::new(format!("No sprite for Flash member {}:{}", flash_ref.cast_lib, flash_ref.cast_member))),
-            };
-            match ruffle_set_variable_global(sprite_num, &prop_path, &value_str) {
-                Ok(_) => Ok(()),
-                Err(e) => {
-                    warn!("Failed to set Flash property {}: {:?}", prop_path, e);
-                    Err(ScriptError::new(format!("Failed to set Flash property {}.{}", flash_ref.path, prop_name)))
-                }
-            }
-        })
+        reserve_player_mut(|player| Self::set_prop_with_player(player, datum, prop_name.as_str(), value))
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn set_prop_with_player(_: &mut DirPlayer, _: &DatumRef, _: &str, _: &Datum) -> Result<(), ScriptError> {
+        Err(ScriptError::new("Flash properties require the browser Ruffle runtime".into()))
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn set_prop_with_player(
+        player: &mut DirPlayer,
+        datum: &DatumRef,
+        prop_name: &str,
+        value: &Datum,
+    ) -> Result<(), ScriptError> {
+        let flash_ref = {
+            let datum_value = player.get_datum(datum);
+            if let Some(flash_ref) = datum_value.as_flash_object() {
+                flash_ref.clone()
+            } else {
+                return Err(ScriptError::new("Not a Flash object".to_string()));
+            }
+        };
+
+        let prop_path = format!("{}.{}", flash_ref.path, prop_name);
+        let value = FlashPropertyValue::from_datum(value)?.to_js();
+
+        let sprite_num = match resolve_flash_sprite_in_player(player, &flash_ref) {
+            Some(n) => n,
+            None => return Err(ScriptError::new(format!("No sprite for Flash member {}:{}", flash_ref.cast_lib, flash_ref.cast_member))),
+        };
+        match ruffle_set_variable_global(sprite_num, &prop_path, &value) {
+            Ok(result) if result.as_bool() == Some(false) => {
+                Err(ScriptError::new(format!("Flash rejected property write to {}", prop_path)))
+            }
+            Ok(_) => Ok(()),
+            Err(e) => {
+                warn!("Failed to set Flash property {}: {:?}", prop_path, e);
+                Err(ScriptError::new(format!("Failed to set Flash property {}.{}", flash_ref.path, prop_name)))
+            }
+        }
+    }
+
+}
+
+/// Implicit Flash object properties retain their native scalar types. The
+/// explicit `sprite.setVariable(name, string)` API keeps its string semantics.
+#[cfg(any(test, target_arch = "wasm32"))]
+#[derive(Debug, PartialEq)]
+enum FlashPropertyValue {
+    Number(f64),
+    String(String),
+}
+
+#[cfg(any(test, target_arch = "wasm32"))]
+impl FlashPropertyValue {
+    fn from_datum(value: &Datum) -> Result<Self, ScriptError> {
+        match value {
+            Datum::Int(value) => Ok(Self::Number(*value as f64)),
+            Datum::Float(value) => Ok(Self::Number(*value)),
+            Datum::String(value) => Ok(Self::String(value.clone())),
+            // Preserve the previous fallback for VOID and unsupported compound values.
+            // This patch only changes numeric scalar transport.
+            _ => Ok(Self::String("null".into())),
+        }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn to_js(&self) -> JsValue {
+        match self {
+            Self::Number(value) => JsValue::from_f64(*value),
+            Self::String(value) => JsValue::from_str(value),
+        }
+    }
+}
+
+#[cfg(test)]
+mod property_value_tests {
+    use super::*;
+    use crate::director::lingo::datum::datum_bool;
+
+    pub(super) fn flash_sprite() {
+        use crate::player::{
+            cast_lib::{CastLib, CastLibState},
+            score::SpriteChannel,
+        };
+        reserve_player_mut(|p| {
+            let mut cast = CastLib {
+                name: String::new(),
+                file_name: String::new(),
+                number: 1,
+                is_external: false,
+                state: CastLibState::Loaded,
+                lctx: None,
+                members: Default::default(),
+                scripts: Default::default(),
+                name_symbols: vec![],
+                preload_mode: 0,
+                capital_x: false,
+                dir_version: 0,
+                palette_id_offset: 0,
+                name_index: Default::default(),
+                font_table: Default::default(),
+            };
+            let member = cast
+                .create_member_at(1, "flash", &mut p.bitmap_manager)
+                .unwrap();
+            p.movie.cast_manager.casts.push(cast);
+            p.movie.score.channels = vec![SpriteChannel::new(0), SpriteChannel::new(1)];
+            p.movie.score.get_sprite_mut(1).member = Some(member);
+        });
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn native_sprite_properties_report_missing_flash_runtime() {
+        use crate::player::{
+            score::{sprite_get_prop, sprite_set_prop},
+            symbols::symbol_table::init_symbol_table,
+            testing::{TestPlayer, run_test},
+        };
+        init_symbol_table();
+        run_test(async {
+            let _player = TestPlayer::new();
+            flash_sprite();
+            let prop = Symbol::from_str("customFlashValue");
+            let read = reserve_player_mut(|p| sprite_get_prop(p, 1, prop));
+            assert!(read.err().unwrap().message.contains("browser Ruffle runtime"));
+            let write = sprite_set_prop(1, prop, Datum::Int(42));
+            assert!(write.unwrap_err().message.contains("browser Ruffle runtime"));
+        });
+    }
+
+    #[test]
+    fn numeric_awards_remain_numbers_across_repeated_assignments() {
+        let mut total = 0.0;
+        for award in [Datum::Int(359), Datum::Int(315), Datum::Float(-1.25)] {
+            // A string here changes ActionScript's `points += score` into
+            // concatenation, corrupting persisted scores after the first award.
+            let FlashPropertyValue::Number(value) = FlashPropertyValue::from_datum(&award).unwrap() else {
+                panic!("numeric property became a string");
+            };
+            total += value;
+        }
+        assert_eq!(total, 672.75);
+    }
+
+    #[test]
+    fn numeric_looking_strings_keep_their_text_and_type() {
+        for text in ["0359", "-1.25", "1e3", "true", ""] {
+            assert_eq!(
+                FlashPropertyValue::from_datum(&Datum::String(text.into())).unwrap(),
+                FlashPropertyValue::String(text.into()),
+            );
+        }
+    }
+
+    #[test]
+    fn booleans_remain_numeric_and_other_values_keep_the_legacy_fallback() {
+        assert_eq!(FlashPropertyValue::from_datum(&datum_bool(true)).unwrap(), FlashPropertyValue::Number(1.0));
+        assert_eq!(FlashPropertyValue::from_datum(&datum_bool(false)).unwrap(), FlashPropertyValue::Number(0.0));
+        assert_eq!(FlashPropertyValue::from_datum(&Datum::Void).unwrap(), FlashPropertyValue::String("null".into()));
+    }
 }
 
 fn convert_lingo_datum_to_json_ref(player: &crate::player::DirPlayer, datum_ref: &DatumRef) -> String {
@@ -394,3 +547,17 @@ fn convert_js_result_to_lingo_datum(
 
     Ok(player.alloc_datum(Datum::Void))
 }
+
+/// Flash object handles currently use Ruffle's path-based Get/SetVariable API.
+/// Do not silently interpret delimiters in a literal subscript as nested paths.
+pub fn flash_subscript_key(key: &Datum) -> Result<String, ScriptError> {
+    let key = key.string_value()?;
+    if key.contains(['.', ':', '/']) {
+        return Err(ScriptError::new("Flash subscript keys containing '.', ':' or '/' are not supported by the path bridge".into()));
+    }
+    Ok(key)
+}
+
+#[cfg(all(test, target_arch = "wasm32"))]
+#[path = "flash_property_tests.rs"]
+mod flash_property_tests;

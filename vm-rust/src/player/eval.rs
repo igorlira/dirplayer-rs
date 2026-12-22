@@ -1819,6 +1819,13 @@ pub async fn eval_lingo_expr_ast_runtime(expr: &LingoExpr) -> Result<DatumRef, S
 
                 // Access list/proplist/point/rect element
                 match list_datum {
+                    Datum::FlashObjectRef(_) => {
+                        // Use the bytecode path's ActionScript property keys,
+                        // including zero-based array indices and string keys.
+                        crate::player::handlers::types::TypeUtils::get_sub_prop(
+                            &list_ref, &index_ref, player,
+                        )
+                    }
                     Datum::List(_, items, _) => {
                         let index_num = index_datum.int_value()?;
                         if index_num < 1 || index_num as usize > items.len() {
@@ -2120,6 +2127,12 @@ pub async fn eval_lingo_expr_ast_runtime(expr: &LingoExpr) -> Result<DatumRef, S
                         let list_datum = player.get_datum(&list_ref);
                         let index_datum = player.get_datum(&index_ref);
                         match list_datum {
+                            Datum::FlashObjectRef(_) => {
+                                crate::player::handlers::types::TypeUtils::set_sub_prop(
+                                    &list_ref, &index_ref, &right_datum, player,
+                                )?;
+                                Ok(right_datum)
+                            }
                             Datum::List(_, items, _) => {
                                 let index_num = index_datum.int_value()?;
                                 let adjusted = if index_num >= 1 { (index_num - 1) as usize } else { 0 };

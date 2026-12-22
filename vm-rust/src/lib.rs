@@ -1,4 +1,26 @@
 #![allow(static_mut_ref)]
+// Configure the whole library test binary once, across all browser suites.
+#[cfg(all(test, target_arch = "wasm32"))]
+wasm_bindgen_test::wasm_bindgen_test_configure!(run_in_browser);
+
+/// Browser fixtures share one VM slot. DatumRef and ScriptInstanceRef point
+/// into the old player's arenas, which may drop before the fields using them.
+/// Suppress per-entry callbacks during teardown just as DatumAllocator::reset
+/// does. The entire arena is being freed here.
+#[cfg(all(test, target_arch = "wasm32"))]
+fn install_browser_test_player() {
+    use crate::player::{DirPlayer, PLAYER_OPT, allocator::ALLOCATOR_RESETTING};
+
+    let (tx, _) = async_std::channel::unbounded();
+    // SAFETY: browser fixtures run serially, with no live refs across cases.
+    unsafe {
+        ALLOCATOR_RESETTING = true;
+        PLAYER_OPT = None;
+        ALLOCATOR_RESETTING = false;
+        PLAYER_OPT = Some(DirPlayer::new(tx));
+    }
+}
+
 pub mod cursor;
 pub mod io;
 pub mod js_api;
