@@ -36,6 +36,25 @@ async function bounded<T>(operation: PromiseLike<T> | T, label: string): Promise
   }
 }
 
+// A timer alone only unblocks the caller. Abort the underlying request too,
+// including when a movie reset interrupts the wait for the extension host.
+const pendingBridgeCalls = new Set<AbortController>();
+
+async function bridgeOperation<T>(label: string, start: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  pendingBridgeCalls.add(controller);
+  try {
+    return await bounded(start(controller.signal), label);
+  } finally {
+    pendingBridgeCalls.delete(controller);
+    controller.abort();
+  }
+}
+
+function releaseBridgePlayer(id: string): void {
+  void bridgeOperation('player destruction', signal => bridgeDestroyPlayer(id, signal)).catch(() => undefined);
+}
+
 function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
@@ -43,7 +62,7 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
 }
 
 function destroy(record: PosterPlayer): void {
-  if (record.bridgeId) void bridgeDestroyPlayer(record.bridgeId).catch(() => undefined);
+  if (record.bridgeId) releaseBridgePlayer(record.bridgeId);
   record.player.remove();
   record.container.remove();
   record.frames.clear();
@@ -51,15 +70,16 @@ function destroy(record: PosterPlayer): void {
 
 export function resetFlashPosters(): void {
   generation++;
+  pendingBridgeCalls.forEach(controller => controller.abort());
   serial = Promise.resolve();
   players.splice(0).forEach(destroy);
 }
 
 async function exec(record: PosterPlayer, method: string, args: unknown[] = []): Promise<any> {
-  const operation = record.bridgeId
-    ? bridgeCallMethod(record.bridgeId, method, args)
-    : record.player[method](...args);
-  return bounded(operation, method);
+  const id = record.bridgeId;
+  return id
+    ? bridgeOperation(method, signal => bridgeCallMethod(id, method, args, signal))
+    : bounded(record.player[method](...args), method);
 }
 
 function nextPaint(): Promise<void> {
@@ -80,8 +100,8 @@ async function create(data: Uint8Array, width: number, height: number,
   let player: any;
   try {
     if (isBridgeRequired()) {
-      if (!(await bounded(waitForBridge(), 'bridge initialization'))) throw new Error('Ruffle bridge is unavailable');
-      bridgeId = await bounded(bridgeCreatePlayer(), 'player creation');
+      if (!(await bridgeOperation('bridge initialization', signal => waitForBridge(5000, signal)))) throw new Error('Ruffle bridge is unavailable');
+      bridgeId = await bridgeOperation('player creation', bridgeCreatePlayer);
       player = bridgeFindElement(bridgeId);
       if (!player) throw new Error('Ruffle poster element is unavailable');
     } else {
@@ -114,7 +134,7 @@ async function create(data: Uint8Array, width: number, height: number,
     }
     return record;
   } catch (error) {
-    if (bridgeId) void bridgeDestroyPlayer(bridgeId).catch(() => undefined);
+    if (bridgeId) releaseBridgePlayer(bridgeId);
     player?.remove(); container.remove();
     throw error;
   }
@@ -160,8 +180,9 @@ async function render(data: Uint8Array, width: number, height: number, frame: nu
     // the canvas dirty only when its Flash clock runs a frame. Two browser
     // RAFs can span less than one SWF frame, leaving the previous poster in
     // the canvas. Wait a full source-frame interval and its following paint.
-    const metadata = record.bridgeId
-      ? await bounded(bridgeGetProp(record.bridgeId, 'metadata'), 'metadata') as { frameRate?: number } | null
+    const id = record.bridgeId;
+    const metadata = id
+      ? await bridgeOperation('metadata', signal => bridgeGetProp(id, 'metadata', signal)) as { frameRate?: number } | null
       : record.player.metadata;
     const frameRate = Number(metadata?.frameRate);
     if (!Number.isFinite(frameRate) || frameRate < 0) throw new Error('Flash poster frame rate is unavailable');
@@ -174,8 +195,8 @@ async function render(data: Uint8Array, width: number, height: number, frame: nu
     const actual = Number(await exec(record, 'GetVariable', ['_root._currentframe']));
     if (actual !== target) throw new Error(`Flash poster sought frame ${target}, got ${actual}`);
     let pixels: Uint8Array;
-    if (record.bridgeId) {
-      pixels = await bounded(bridgeCapturePixels(record.bridgeId, width, height), 'pixel capture');
+    if (id) {
+      pixels = await bridgeOperation('pixel capture', signal => bridgeCapturePixels(id, width, height, signal));
     } else {
       const canvas = record.player.shadowRoot?.querySelector('canvas') || record.player.querySelector('canvas');
       if (!canvas || !canvas.width || !canvas.height) throw new Error('Flash poster canvas is unavailable');

@@ -647,7 +647,7 @@ pub fn obj_prop_needs_prepare(player: &DirPlayer, obj_ref: &DatumRef, prop: Symb
     match player.get_datum(obj_ref) {
         Datum::CastMember(member_ref) => player.movie.cast_manager.find_member_by_ref(member_ref)
             .and_then(|member| member.member_type.as_flash())
-            .map_or(false, |flash| flash.poster_image.is_none()),
+            .map_or(false, |flash| flash.poster_image.upgrade().is_none()),
         _ => false,
     }
 }

@@ -22,6 +22,34 @@ extern "C" {
     ) -> Result<js_sys::Promise, JsValue>;
 }
 
+use std::{collections::VecDeque, rc::Rc};
+
+const POSTER_BYTES: usize = 32 * 1024 * 1024;
+
+/// One FIFO per cast manager. Member copies share a weak handle, so an
+/// eviction drops the pixels and the next access prepares a fresh image.
+/// Lingo-owned, independently mutable snapshots have their own lifetime.
+pub(crate) struct PosterCache(VecDeque<Rc<Bitmap>>);
+
+impl PosterCache {
+    pub(crate) const fn new() -> Self {
+        Self(VecDeque::new())
+    }
+
+    fn insert(&mut self, bitmap: Rc<Bitmap>, budget: usize) {
+        self.0.retain(|entry| Rc::weak_count(entry) != 0);
+        let mut bytes =
+            self.0.iter().map(|entry| entry.data.len()).sum::<usize>() + bitmap.data.len();
+        while bytes > budget || self.0.len() >= 64 {
+            let Some(evicted) = self.0.pop_front() else {
+                return;
+            };
+            bytes -= evicted.data.len();
+        }
+        self.0.push_back(bitmap);
+    }
+}
+
 pub async fn prepare_image(member_ref: &CastMemberRef) -> Result<(), ScriptError> {
     let source = reserve_player_ref(|player| {
         let flash = player
@@ -29,7 +57,7 @@ pub async fn prepare_image(member_ref: &CastMemberRef) -> Result<(), ScriptError
             .cast_manager
             .find_member_by_ref(member_ref)
             .and_then(|member| member.member_type.as_flash())?;
-        if flash.poster_image.is_some() {
+        if flash.poster_image.upgrade().is_some() {
             return None;
         }
         let (left, top, right, bottom) = flash.effective_rect();
@@ -47,7 +75,7 @@ pub async fn prepare_image(member_ref: &CastMemberRef) -> Result<(), ScriptError
     if data.is_empty()
         || width > u16::MAX as u32
         || height > u16::MAX as u32
-        || u64::from(width) * u64::from(height) * 4 > 32 * 1024 * 1024
+        || u64::from(width) * u64::from(height) * 4 > POSTER_BYTES as u64
     {
         return Err(ScriptError::new(
             "Cannot render an empty or oversized Flash member".to_string(),
@@ -82,7 +110,13 @@ pub async fn prepare_image(member_ref: &CastMemberRef) -> Result<(), ScriptError
                 "Flash member changed during image extraction".to_string(),
             ));
         }
-        flash.poster_image = Some(bitmap);
+        let bitmap = Rc::new(bitmap);
+        flash.poster_image = Rc::downgrade(&bitmap);
+        player
+            .movie
+            .cast_manager
+            .flash_posters
+            .insert(bitmap, POSTER_BYTES);
         Ok(())
     })
 }
@@ -152,7 +186,7 @@ mod tests {
                 reg_point: (0, 0),
                 flash_info: None,
                 poster_frame: 1,
-                poster_image: None,
+                poster_image: Default::default(),
             };
             let mut cast = CastLib {
                 name: String::new(),
@@ -182,14 +216,6 @@ mod tests {
 
     fn cache(reference: &CastMemberRef) {
         reserve_player_mut(|p| {
-            let flash = p
-                .movie
-                .cast_manager
-                .find_member_by_ref_mut(reference)
-                .unwrap()
-                .member_type
-                .as_flash_mut()
-                .unwrap();
             let mut image = Bitmap::new(
                 2,
                 2,
@@ -200,7 +226,50 @@ mod tests {
             );
             image.data = vec![17; 16];
             image.use_alpha = true;
-            flash.poster_image = Some(image);
+            let image = Rc::new(image);
+            p.movie
+                .cast_manager
+                .find_member_by_ref_mut(reference)
+                .unwrap()
+                .member_type
+                .as_flash_mut()
+                .unwrap()
+                .poster_image = Rc::downgrade(&image);
+            p.movie
+                .cast_manager
+                .flash_posters
+                .insert(image, POSTER_BYTES);
+        });
+    }
+
+    #[test]
+    fn eviction_expires_duplicate_members_and_returns_to_async_preparation() {
+        init_symbol_table();
+        run_test(async {
+            let _player = TestPlayer::new();
+            let (reference, object) = member();
+            cache(&reference);
+            reserve_player_mut(|p| {
+                let manager = &mut p.movie.cast_manager;
+                let duplicate = manager
+                    .find_member_by_ref(&reference)
+                    .unwrap()
+                    .member_type
+                    .as_flash()
+                    .unwrap()
+                    .clone();
+                let image = (*duplicate.poster_image.upgrade().unwrap()).clone();
+                let image = Rc::new(image);
+                let second = Rc::downgrade(&image);
+                manager.flash_posters.insert(image, 16);
+                assert!(second.upgrade().is_some());
+                assert!(duplicate.poster_image.upgrade().is_none());
+                assert!(obj_prop_needs_prepare(
+                    p,
+                    &object,
+                    Symbol::from_str("image")
+                ));
+            });
         });
     }
 
@@ -227,6 +296,7 @@ mod tests {
                         .as_flash()
                         .unwrap()
                         .poster_image
+                        .upgrade()
                         .is_some()
                 )
             });
@@ -246,7 +316,7 @@ mod tests {
                     .as_flash()
                     .unwrap();
                 assert_eq!(flash.poster_frame, 2);
-                assert!(flash.poster_image.is_none());
+                assert!(flash.poster_image.upgrade().is_none());
             });
         });
     }
@@ -282,7 +352,7 @@ mod tests {
                         .as_flash()
                         .unwrap()
                         .poster_image
-                        .as_ref()
+                        .upgrade()
                         .unwrap()
                         .data[0],
                     17

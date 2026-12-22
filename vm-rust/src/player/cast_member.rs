@@ -1106,7 +1106,7 @@ pub struct FlashMember {
     pub flash_info: Option<crate::director::enums::FlashInfo>,
     /// Thumbnail frame (Director defaults to frame 1), independent of live sprites.
     pub poster_frame: u32,
-    pub poster_image: Option<Bitmap>,
+    pub poster_image: std::rc::Weak<Bitmap>,
 }
 
 /// Resolve external SWF assets against the SWF's source, or the file containing
@@ -4301,7 +4301,7 @@ impl CastMember {
             number,
             name: chunk.member_info.as_ref().map(|x| x.name.to_owned()).unwrap_or_default(),
             comments: chunk.member_info.as_ref().map(|x| x.comments.to_owned()).unwrap_or_default(),
-            member_type: CastMemberType::Flash(FlashMember { data, source_url: None, reg_point, flash_info, poster_frame: 1, poster_image: None }),
+            member_type: CastMemberType::Flash(FlashMember { data, source_url: None, reg_point, flash_info, poster_frame: 1, poster_image: Default::default() }),
             color: ColorRef::PaletteIndex(255),
             bg_color: ColorRef::PaletteIndex(0),
             reg_point: (reg_point.0 as i32, reg_point.1 as i32),
@@ -5823,10 +5823,10 @@ impl CastMember {
                     bytes_opt.as_deref().unwrap_or(&[]),
                 );
                 let flash_member_type = if let Some(bytes) = bytes_opt {
-                    CastMemberType::Flash(FlashMember { data: bytes, source_url: None, reg_point, flash_info, poster_frame: 1, poster_image: None })
+                    CastMemberType::Flash(FlashMember { data: bytes, source_url: None, reg_point, flash_info, poster_frame: 1, poster_image: Default::default() })
                 } else {
                     warn!("Flash cast member has no data chunk or it is invalid.");
-                    CastMemberType::Flash(FlashMember { data: vec![], source_url: None, reg_point, flash_info, poster_frame: 1, poster_image: None })
+                    CastMemberType::Flash(FlashMember { data: vec![], source_url: None, reg_point, flash_info, poster_frame: 1, poster_image: Default::default() })
                 };
                 // Early-return a full CastMember so the computed reg point lands
                 // on CastMember.reg_point too — `member.regPoint` reads that
@@ -6041,7 +6041,7 @@ impl CastMember {
                             reg_point,
                             flash_info,
                             poster_frame: 1,
-                            poster_image: None,
+                            poster_image: Default::default(),
                         }),
                         color: ColorRef::PaletteIndex(255),
                         bg_color: ColorRef::PaletteIndex(0),

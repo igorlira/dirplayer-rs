@@ -141,12 +141,12 @@ test('captures through the extension bridge with the same source and frame', asy
     Promise.resolve(new Uint8Array(16).fill(player.shadowRoot.querySelector('canvas').posterFrame)));
   const request = renderFlashPoster(swf(), 2, 2, 3, loadRuffle, 'https://archive.test/casts/');
   await ticks(); expect((await request)[0]).toBe(3);
-  expect(bridge.bridgeCapturePixels).toHaveBeenCalledWith('poster-bridge', 2, 2);
+  expect(bridge.bridgeCapturePixels).toHaveBeenCalledWith('poster-bridge', 2, 2, expect.any(AbortSignal));
   const load = (bridge.bridgeCallMethod as jest.Mock).mock.calls.find(call => call[1] === 'load');
   expect(load[2][0].base).toBe('https://archive.test/casts/');
   expect(load[2][0].allowScriptAccess).toBe(false);
   resetFlashPosters();
-  expect(bridge.bridgeDestroyPlayer).toHaveBeenCalledWith('poster-bridge');
+  expect(bridge.bridgeDestroyPlayer).toHaveBeenCalledWith('poster-bridge', expect.any(AbortSignal));
 });
 
 test('a new movie does not wait for an old stalled load', async () => {

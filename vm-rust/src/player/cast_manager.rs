@@ -33,6 +33,7 @@ use super::{
 
 pub struct CastManager {
     pub casts: Vec<CastLib>,
+    pub(crate) flash_posters: super::handlers::datum_handlers::flash_image::PosterCache,
     pub movie_script_cache: RefCell<Option<Vec<Rc<Script>>>>,
     /// Handler name → index into `movie_script_cache`, so resolving a global
     /// handler is one hash lookup instead of a linear walk that hashes the
@@ -83,6 +84,7 @@ impl CastManager {
     pub const fn empty() -> CastManager {
         CastManager {
             casts: Vec::new(),
+            flash_posters: super::handlers::datum_handlers::flash_image::PosterCache::new(),
             movie_script_cache: RefCell::new(None),
             movie_script_handler_index: RefCell::new(None),
             all_handler_names: RefCell::new(None),
@@ -172,6 +174,7 @@ impl CastManager {
             }
             casts.push(cast);
         }
+        self.flash_posters = super::handlers::datum_handlers::flash_image::PosterCache::new();
         self.casts = casts;
         self.invalidate_member_name_cache();
         self.preload_casts(

@@ -1097,10 +1097,10 @@ impl CastMemberRefHandlers {
                     let (l, t, r, b) = flash.effective_rect();
                     match prop.into_builtin() {
                         Some(BuiltInSymbol::Image) => {
-                            let bitmap = flash.poster_image.clone().ok_or_else(|| ScriptError::new(
+                            let bitmap = flash.poster_image.upgrade().ok_or_else(|| ScriptError::new(
                                 "Flash image must be prepared before a synchronous property read".to_string(),
                             ))?;
-                            Ok(Datum::BitmapRef(player.bitmap_manager.add_ephemeral_bitmap(bitmap)))
+                            Ok(Datum::BitmapRef(player.bitmap_manager.add_ephemeral_bitmap((*bitmap).clone())))
                         }
                         _ if prop.eq_ignore_ascii_case("posterFrame") => Ok(Datum::Int(flash.poster_frame as i32)),
                         Some(BuiltInSymbol::Width) => Ok(Datum::Int((r - l) as i32)),
@@ -1350,7 +1350,7 @@ impl CastMemberRefHandlers {
                             .ok_or_else(|| ScriptError::new("Flash member not found".to_string()))?;
                         if flash.poster_frame != frame {
                             flash.poster_frame = frame;
-                            flash.poster_image = None;
+                            flash.poster_image = Default::default();
                         }
                         Ok(())
                     });
@@ -1387,7 +1387,7 @@ impl CastMemberRefHandlers {
                                         flash.data = bytes;
                                         flash.source_url = source_url;
                                         flash.flash_info = None;
-                                        flash.poster_image = None;
+                                        flash.poster_image = Default::default();
                                     }
                                 }
                             }
