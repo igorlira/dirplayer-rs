@@ -35,16 +35,34 @@ Important observed details: width is X, height is Y, length is Z; the vertex-cou
 
 The [Director MX dictionary](https://www.manualslib.com/manual/389805/Macromedia-Director-Mx-Lingo-Dictionary.html?page=340) documents the subdivision property but lists a default of four. These tests use the measured two-vertex default from the stated native runtime rather than silently treating that manual default as observed behavior. Other Director versions have not been exhaustively compared.
 
+## Default checker orientation
+
+The mesh API and the rendered surface need separate checks. The new box grids expose Director's UV order. Using those coordinates with the old fallback made the two checker colors trade places in the Havok Properties movie. Flipping the shared texture instead would break spheres.
+
+The [standalone probe](default-texture.lingo) creates two untextured boxes and a sphere in fresh worlds. Run its lines in order with the same projector's `--doBefore` option, translating the single-quoted payload strings as SPRD does. The [projector log](default-texture.log) records four interior pixels from each 320 × 240 image. Red and white here mean the shaded red and neutral cells.
+
+| Surface facing the camera | Upper left | Upper right | Lower left | Lower right |
+|---|---|---|---|---|
+| Box, +Z | Red | White | White | Red |
+| Box, −Y rotated toward +Z | Red | White | White | Red |
+| Sphere, viewed from +Z | White | Red | Red | White |
+
+I also sampled the original movie in Director. At x = 100 and 200, the friction floor at y = 150 and the restitution floor at y = 165 both gave red then white. At y = 170 and 185 respectively, they gave white then red. This agrees with the orientation in the upstream snapshots. The projection and shading can differ between renderers.
+
+The two WebGL fallback paths now use the same binding code. The checker transform maps V to 1 − V for a box and resets to identity for the next non-box primitive. The shared texture bytes, mesh coordinates, authored diffuse textures, physics code and reference snapshots stay unchanged.
+
 ## Regression tests and validation
 
-Six tessellator tests cover zero-height roads, all-disabled faces, native face order, vertex/UV/triangle order, independent dimensions/subdivisions and back-facing output. Four additional tests exercise the actual resource creation/setter/getter handlers: open-road geometry plus metadata, invalid count rejection without mutation, #both mesh pairs, and preserving unrelated primitive behavior.
+Seven tessellation tests and five resource-handler tests cover the road, disabled faces, ordering, allocation limits and other primitives. Three [renderer tests](../../../vm-rust/src/rendering_gpu/webgl2/default_texture_tests.rs) check both exposed floor faces and the non-box control. The existing [Havok Properties test](../../../vm-rust/tests/e2e/havok_demo/properties.rs) exercises the real WebGL path.
 
 ```sh
-cargo test --verbose --manifest-path vm-rust/Cargo.toml -- --skip e2e
-cargo check --manifest-path vm-rust/Cargo.toml --target wasm32-unknown-unknown
+cargo test --locked --manifest-path vm-rust/Cargo.toml -- --skip e2e
+cargo check --locked --manifest-path vm-rust/Cargo.toml --target wasm32-unknown-unknown
+# Requires browser dependencies, Properties.dcr and the reference snapshots
+E2E_FILTER=test_havok_demo_properties_load node scripts/run-browser-tests.mjs
 ```
 
-Result: **131 native unit tests passed**, including the ten new tests; wasm32 compilation check passed. The default-thread CI-style Cargo test invocation also completed successfully. See [native test output](native-tests.log). External-asset movie E2E suites were not run. Existing compiler warnings remain in unrelated code.
+The [original test transcript](native-tests.log) predates the allocation and rendering checks. Updated results and the available external movie coverage are in the pull request.
 
 ## Gameplay context
 
@@ -57,5 +75,5 @@ This screenshot is historical evidence from Drift ’n’ Burn 2 running with th
 - Imported W3D geometry is untouched. The box tessellator is shared by initial creation and later resource updates.
 - Sphere/cylinder/plane generation is retained. Metadata refresh and the new face/count mutations are restricted to boxes; a regression checks the unrelated-primitive path.
 - Native-style 50-unit box dimensions and new mesh/vertex order intentionally replace the old unit-cube approximation. Content depending on the old emulator approximation can look different.
-- Probe evidence establishes the stated CPU geometry behavior, not numerical identity of every renderer, very large allocation limits, physics or every Director version.
+- The probes cover CPU geometry and selected rendered colors. Physics fidelity and other Director versions need separate validation.
 - No game-name branches, machine paths, startup debugger hooks, extra logging or generated build binaries were added to production code. Native tests are cfg(test); evidence lives under docs.
