@@ -82,6 +82,14 @@ pub fn set_startup_do_before(code: String) {
     player_dispatch(PlayerVMCommand::SetStartupDoBefore(code));
 }
 
+/// DirPlayer's `--doAfter`: run Lingo once after `startMovie`, before the
+/// first `enterFrame`. This extension leaves SPR's existing `--do` and
+/// `--doBefore` ordering unchanged. Call before loading the movie.
+#[wasm_bindgen]
+pub fn set_startup_do_after(code: String) {
+    player_dispatch(PlayerVMCommand::SetStartupDoAfter(code));
+}
+
 /// The projector's `--go N`: jump to frame `N` once the movie has started.
 /// Pass 0 to clear.
 #[wasm_bindgen]

@@ -55,7 +55,7 @@ impl BrowserTestPlayer {
         } else {
             Default::default()
         };
-        // The projector's `--do` / `--doBefore` / `--go` payloads travel with
+        // The projector's `--do` / `--doBefore` / `--doAfter` / `--go` payloads travel with
         // the external params, and for the same reason: a test calls
         // `cfg.apply_startup_do()` BEFORE `load_movie`, and this reset happens
         // INSIDE it. Dropping them here left `startup_do` unset by the time the
@@ -65,7 +65,7 @@ impl BrowserTestPlayer {
             unsafe {
                 PLAYER_OPT
                     .as_ref()
-                    .map(|p| (p.startup_do.clone(), p.startup_do_before.clone(), p.startup_go))
+                    .map(|p| (p.startup_do.clone(), p.startup_do_before.clone(), p.startup_do_after.clone(), p.startup_go))
                     .unwrap_or_default()
             }
         } else {
@@ -194,12 +194,13 @@ impl BrowserTestPlayer {
                 }
             }
         }
-        let (startup_do, startup_do_before, startup_go) = preserved_startup;
-        if startup_do.is_some() || startup_do_before.is_some() || startup_go.is_some() {
+        let (startup_do, startup_do_before, startup_do_after, startup_go) = preserved_startup;
+        if startup_do.is_some() || startup_do_before.is_some() || startup_do_after.is_some() || startup_go.is_some() {
             unsafe {
                 if let Some(player) = PLAYER_OPT.as_mut() {
                     player.startup_do = startup_do;
                     player.startup_do_before = startup_do_before;
+                    player.startup_do_after = startup_do_after;
                     player.startup_go = startup_go;
                 }
             }

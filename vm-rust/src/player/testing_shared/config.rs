@@ -70,6 +70,9 @@ pub struct MovieConfig {
     /// The projector's `--doBefore` — evaluated before the movie loads.
     #[serde(default)]
     pub startup_do_before: String,
+    /// DirPlayer extension: evaluated after startMovie, before enterFrame.
+    #[serde(default)]
+    pub startup_do_after: String,
     /// The projector's `--go N` — frame to jump to once the movie has started.
     /// 0 (the default) means "no jump".
     #[serde(default)]
@@ -108,6 +111,7 @@ impl TestConfig {
         cfg.movie.path = Self::resolve_env(&cfg.movie.path);
         cfg.movie.startup_do = Self::resolve_env(&cfg.movie.startup_do);
         cfg.movie.startup_do_before = Self::resolve_env(&cfg.movie.startup_do_before);
+        cfg.movie.startup_do_after = Self::resolve_env(&cfg.movie.startup_do_after);
         cfg.test.suite = Self::resolve_env(&cfg.test.suite);
         cfg.external_params = cfg.external_params.into_iter()
             .map(|(k, v)| (k, Self::resolve_env(&v)))
@@ -147,10 +151,8 @@ impl TestConfig {
     pub fn apply_startup_do(&self) {
         let code = self.movie.startup_do.clone();
         let before = self.movie.startup_do_before.clone();
+        let after = self.movie.startup_do_after.clone();
         let go = self.movie.startup_go;
-        if code.is_empty() && before.is_empty() && go == 0 {
-            return;
-        }
         reserve_player_mut(|player| {
             if !code.is_empty() {
                 player.startup_do = Some(code);
@@ -158,6 +160,7 @@ impl TestConfig {
             if !before.is_empty() {
                 player.startup_do_before = Some(before);
             }
+            player.startup_do_after = (!after.is_empty()).then_some(after);
             if go != 0 {
                 player.startup_go = Some(go);
             }

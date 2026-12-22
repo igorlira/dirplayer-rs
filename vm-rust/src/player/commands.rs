@@ -46,6 +46,7 @@ pub enum PlayerVMCommand {
     SetBasePath(String),
     SetStartupDo(String),
     SetStartupDoBefore(String),
+    SetStartupDoAfter(String),
     SetStartupGo(u32),
     SetMoviePathOverride(String),
     SetMoviePathLabel(String),
@@ -112,6 +113,7 @@ pub fn _format_player_cmd(command: &PlayerVMCommand) -> String {
         PlayerVMCommand::SetBasePath(path) => format!("SetBasePath({})", path),
         PlayerVMCommand::SetStartupDo(code) => format!("SetStartupDo({})", code),
         PlayerVMCommand::SetStartupDoBefore(code) => format!("SetStartupDoBefore({})", code),
+        PlayerVMCommand::SetStartupDoAfter(code) => format!("SetStartupDoAfter({})", code),
         PlayerVMCommand::SetStartupGo(frame) => format!("SetStartupGo({})", frame),
         PlayerVMCommand::SetMoviePathOverride(path) => format!("SetMoviePathOverride({})", path),
         PlayerVMCommand::SetMoviePathLabel(path) => format!("SetMoviePathLabel({})", path),
@@ -391,6 +393,11 @@ pub async fn run_player_command(command: PlayerVMCommand) -> Result<DatumRef, Sc
         PlayerVMCommand::SetStartupDoBefore(code) => {
             reserve_player_mut(|player| {
                 player.startup_do_before = if code.is_empty() { None } else { Some(code) };
+            });
+        }
+        PlayerVMCommand::SetStartupDoAfter(code) => {
+            reserve_player_mut(|player| {
+                player.startup_do_after = if code.is_empty() { None } else { Some(code) };
             });
         }
         PlayerVMCommand::SetStartupGo(frame) => {

@@ -3,7 +3,7 @@ import styles from './styles.module.css';
 import logoUrl from '../../assets/logo128.png';
 import ThemeToggle from '../../components/ThemeToggle';
 import { load_movie_file, play, set_base_path, set_external_params, set_movie_path_override,
-  set_startup_do, set_startup_do_before, set_startup_go } from 'vm-rust';
+  set_startup_do, set_startup_do_before, set_startup_do_after, set_startup_go } from 'vm-rust';
 import { parseLaunchCommand, findLaunchCommandInHtml, findLegacyServerInHtml, toLegacyUrl } from '../../utils/launchCommand';
 import { getExternalXtrasReady, resolveAndLoadMovieXtras, setXtraMovieBase, whenMovieLoaded } from 'dirplayer-js-api';
 import { useMountEffect } from '../../utils/hooks';
@@ -266,9 +266,9 @@ export default function LoadMovie() {
   const [autoPlay, setAutoPlay] = useState<boolean>(process.env.REACT_APP_MOVIE_AUTO_PLAY === 'true');
   const [externalParams, setExternalParams] = useState<ExternalParam[]>(() => getEnvExternalParams());
   const [fakeMoviePath, setFakeMoviePath] = useState<string>('');
-  const [launchCommand, setLaunchCommand] = useState<string>('');
+  const [launchCommand, setLaunchCommand] = useState<string>(process.env.REACT_APP_MOVIE_LAUNCH_COMMAND ?? '');
   const [recentMovies, setRecentMovies] = useState<RecentMovie[]>(() => loadRecentMovies());
-  const [paramsExpanded, setParamsExpanded] = useState(() => getEnvExternalParams().length > 0);
+  const [paramsExpanded, setParamsExpanded] = useState(() => getEnvExternalParams().length > 0 || !!launchCommand);
   const [loaderUrl, setLoaderUrl] = useState<string>('');
   const [corsProxy, setCorsProxy] = useState<string>(DEFAULT_CORS_PROXY);
   // CORS proxy is OPT-IN per movie (default OFF); persisted per recent entry.
@@ -326,7 +326,7 @@ export default function LoadMovie() {
       setXtraMovieBase(moviePath);
       set_external_params(paramsArrayToRecord(params ?? externalParams));
       set_movie_path_override(fakePath ?? fakeMoviePath ?? '');
-      // Projector launch-command payloads (`--do` / `--doBefore` / `--go`, plus
+      // Projector launch-command payloads (`--do` / `--doBefore` / `--doAfter` / `--go`, plus
       // the LeechProtectionRemovalHelp flags synthesised into `--do`). These
       // MUST be installed before load_movie_file: the movie-init sequence
       // consumes them. See docs/github_wiki/Projector-Launch-Commands.md.
@@ -339,6 +339,7 @@ export default function LoadMovie() {
       const launch = parseLaunchCommand(launchCmd ?? launchCommand);
       set_startup_do_before(launch.startupDoBefore);
       set_startup_do(launch.startupDo);
+      set_startup_do_after(launch.startupDoAfter);
       set_startup_go(launch.startupGo);
       if (launch.ignored.length) {
         console.warn('[LoadMovie] launch command: ignored projector-only flags:', launch.ignored.join(', '));
@@ -695,6 +696,8 @@ export default function LoadMovie() {
                     archive entry page (9o3o / Flashpoint) and applies the projector
                     arguments — the movie URL, <code>--setExternalParam</code> pairs, the
                     LeechProtectionRemovalHelp flags and the <code>--do</code> payload.
+                    DirPlayer also supports <code>--doAfter</code> to initialize capabilities
+                    after the movie's <code>startMovie</code> handler.
                     Many archived games are launched from a wrapper movie that does
                     nothing without them.
                   </div>
