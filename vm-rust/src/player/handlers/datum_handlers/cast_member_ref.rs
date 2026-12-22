@@ -702,9 +702,13 @@ impl CastMemberRefHandlers {
                     Self::member_ref_from_slot_number(slot as u32)
                 }
                 None => {
-                    return Err(ScriptError::new(
-                        "Cannot duplicate cast member without destination".to_string(),
-                    ));
+                    // Like move(), duplicate() uses the first free slot in the source cast.
+                    let cast = player.movie.cast_manager.get_cast(cast_member_ref.cast_lib as u32)?;
+                    let slot = cast.first_free_member_id();
+                    if slot == 0 {
+                        return Err(ScriptError::new("Cannot duplicate: cast is full".to_string()));
+                    }
+                    CastMemberRef { cast_lib: cast.number as i32, cast_member: slot as i32 }
                 }
             };
 
