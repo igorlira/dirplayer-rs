@@ -106,7 +106,7 @@ function lingoString(value) {
  *
  * @param {string} cmd
  * @returns {{movieUrl: string|null, externalParams: Object, startupDo: string,
- *            startupDoBefore: string, startupGo: number, ignored: string[]}}
+ *            startupDoBefore: string, startupDoAfter: string, startupGo: number, ignored: string[]}}
  */
 export function parseLaunchCommand(cmd) {
   var result = {
@@ -114,6 +114,7 @@ export function parseLaunchCommand(cmd) {
     externalParams: {},
     startupDo: '',
     startupDoBefore: '',
+    startupDoAfter: '',
     startupGo: 0,
     ignored: [],
   };
@@ -153,6 +154,17 @@ export function parseLaunchCommand(cmd) {
       result.startupDoBefore = result.startupDoBefore
         ? result.startupDoBefore + '\n' + before
         : before;
+      continue;
+    }
+    // DirPlayer extension. Leave a following flag for the next iteration
+    // when the payload is missing. Quoted Lingo can start with a comment.
+    if (lower(flag) === 'doafter') {
+      var payload = tokens[i + 1];
+      if (!payload || (!payload.quoted && payload.value.indexOf('--') === 0)) continue;
+      var after = normalizeQuotes(next());
+      result.startupDoAfter = result.startupDoAfter
+        ? result.startupDoAfter + '\n' + after
+        : after;
       continue;
     }
     if (lower(flag) === 'go') {
@@ -218,6 +230,9 @@ export function applyLaunchCommand(cmd, api) {
   }
   if (parsed.startupDo && api.set_startup_do) {
     api.set_startup_do(parsed.startupDo);
+  }
+  if (api.set_startup_do_after) {
+    api.set_startup_do_after(parsed.startupDoAfter || '');
   }
   if (parsed.startupGo && api.set_startup_go) {
     api.set_startup_go(parsed.startupGo);
