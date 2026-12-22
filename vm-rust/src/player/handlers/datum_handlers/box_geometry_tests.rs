@@ -149,6 +149,36 @@ fn resource_setters_rebuild_open_road_and_metadata() {
 }
 
 #[test]
+fn oversized_subdivision_and_face_reactivation_preserve_the_previous_mesh() {
+    init_symbol_table();
+    run_test(async {
+        let _player = TestPlayer::new();
+        let (_, resource) = resource("box", "front").await;
+        for face in ["front", "right", "back", "left", "bottom"] {
+            set(&resource, face, 0);
+        }
+        set(&resource, "heightVertices", 10_000);
+        let rejected = |prop, value| {
+            assert!(
+                Shockwave3dObjectDatumHandlers::set_prop(&resource, prop, &Datum::Int(value))
+                    .is_err()
+            );
+        };
+        rejected("lengthVertices", 10_000);
+        assert_eq!(integer(&resource, "lengthVertices"), 2);
+        assert_eq!(integer(&resource, "numVertices"), 20_000);
+        set(&resource, "top", 0);
+        set(&resource, "lengthVertices", 10_000);
+        rejected("top", 1);
+        assert_eq!(integer(&resource, "top"), 0);
+        assert_eq!(integer(&resource, "numVertices"), 0);
+        set(&resource, "lengthVertices", 2);
+        set(&resource, "top", 1);
+        assert_eq!(integer(&resource, "numVertices"), 20_000);
+    });
+}
+
+#[test]
 fn invalid_box_count_does_not_mutate_resource() {
     init_symbol_table();
     run_test(async {

@@ -2044,25 +2044,26 @@ impl Shockwave3dObjectDatumHandlers {
                                                 return Ok(());
                                             }
                                             if prop_name.to_ascii_lowercase().ends_with("vertices")
-                                                && (!val.is_finite() || val < 2.0 || val >= u32::MAX as f32)
+                                                && (!val.is_finite() || val < 2.0 || val >= i32::MAX as f32)
                                             {
                                                 return Err(ScriptError::new("Box vertex count is outside the supported integer range".to_string()));
                                             }
+                                            let mut settings = res.primitive_box.clone();
                                             // The outer match_ci! matched case-insensitively; normalise
                                             // for the inner exact match.
                                             match prop_name.to_ascii_lowercase().as_str() {
                                                 "width" => res.primitive_width = val,
                                                 "length" => res.primitive_length = val,
                                                 "height" => res.primitive_height = val,
-                                                "widthvertices" => res.primitive_box.width_vertices = val as u32,
-                                                "heightvertices" => res.primitive_box.height_vertices = val as u32,
-                                                "lengthvertices" => res.primitive_box.length_vertices = val as u32,
-                                                "front" => res.primitive_box.front = val != 0.0,
-                                                "back" => res.primitive_box.back = val != 0.0,
-                                                "top" => res.primitive_box.top = val != 0.0,
-                                                "bottom" => res.primitive_box.bottom = val != 0.0,
-                                                "left" => res.primitive_box.left = val != 0.0,
-                                                "right" => res.primitive_box.right = val != 0.0,
+                                                "widthvertices" => settings.width_vertices = val as u32,
+                                                "heightvertices" => settings.height_vertices = val as u32,
+                                                "lengthvertices" => settings.length_vertices = val as u32,
+                                                "front" => settings.front = val != 0.0,
+                                                "back" => settings.back = val != 0.0,
+                                                "top" => settings.top = val != 0.0,
+                                                "bottom" => settings.bottom = val != 0.0,
+                                                "left" => settings.left = val != 0.0,
+                                                "right" => settings.right = val != 0.0,
                                                 // #cylinder taper: bottomRadius -> radius, topRadius -> top.
                                                 // A bare `radius` (e.g. sphere) sets both so a cylinder
                                                 // stays uniform unless top/bottom are set explicitly.
@@ -2075,6 +2076,12 @@ impl Shockwave3dObjectDatumHandlers {
                                                 "topcap" => res.primitive_top_cap = val != 0.0,
                                                 "bottomcap" => res.primitive_bottom_cap = val != 0.0,
                                                 _ => {}
+                                            }
+                                            if box_only {
+                                                if !settings.fits_geometry_budget(&res.primitive_facing) {
+                                                    return Err(ScriptError::new("Box geometry exceeds the 64 MiB mesh limit".into()));
+                                                }
+                                                res.primitive_box = settings;
                                             }
                                         }
                                         // Regenerate the mesh from the primitive dimensions.

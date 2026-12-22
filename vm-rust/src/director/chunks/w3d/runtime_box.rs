@@ -31,6 +31,41 @@ impl Default for BoxPrimitiveSettings {
     }
 }
 
+impl BoxPrimitiveSettings {
+    /// Emulator allocation limit for the raw position, normal, UV, and triangle
+    /// buffers of one resource. Includes every enabled face and both windings.
+    pub fn fits_geometry_budget(&self, facing: &str) -> bool {
+        const LIMIT: u64 = 64 * 1024 * 1024;
+        let x = u64::from(self.height_vertices.max(2));
+        let y = u64::from(self.width_vertices.max(2));
+        let z = u64::from(self.length_vertices.max(2));
+        let mut remaining = if facing.eq_ignore_ascii_case("both") {
+            LIMIT / 2
+        } else {
+            LIMIT
+        };
+        for (a, b, faces) in [
+            (x, y, [self.front, self.back]),
+            (z, y, [self.left, self.right]),
+            (x, z, [self.top, self.bottom]),
+        ] {
+            // Each axis is u32, so the grid product fits in u64. Bound it
+            // before multiplying by strides or narrowing to a mesh index.
+            for _ in faces.into_iter().filter(|enabled| *enabled) {
+                if a * b > remaining / 32 {
+                    return false;
+                }
+                let bytes = a * b * 32 + (a - 1) * (b - 1) * 2 * 12;
+                if bytes > remaining {
+                    return false;
+                }
+                remaining -= bytes;
+            }
+        }
+        true
+    }
+}
+
 #[derive(Clone, Default)]
 pub struct BoxGeometry {
     pub positions: Vec<[f32; 3]>,
@@ -155,6 +190,12 @@ impl BoxGeometry {
         columns: u32,
         rows: u32,
     ) {
+        let vertices = (columns * rows) as usize;
+        self.positions.reserve_exact(vertices);
+        self.normals.reserve_exact(vertices);
+        self.tex_coords.reserve_exact(vertices);
+        self.faces
+            .reserve_exact((2 * (columns - 1) * (rows - 1)) as usize);
         let base = self.positions.len() as u32;
         for row in 0..rows {
             let v = row as f32 / (rows - 1) as f32;
@@ -188,6 +229,20 @@ impl BoxGeometry {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn budget_accounts_for_windings_and_all_enabled_faces_without_allocating() {
+        let mut settings = top_only();
+        settings.height_vertices = 1024;
+        settings.length_vertices = 1024;
+        assert!(settings.fits_geometry_budget("front"));
+        assert!(!settings.fits_geometry_budget("both"));
+        settings.bottom = true;
+        assert!(!settings.fits_geometry_budget("front"));
+        settings.height_vertices = u32::MAX;
+        settings.length_vertices = u32::MAX;
+        assert!(!settings.fits_geometry_budget("front"));
+    }
 
     fn top_only() -> BoxPrimitiveSettings {
         BoxPrimitiveSettings {
