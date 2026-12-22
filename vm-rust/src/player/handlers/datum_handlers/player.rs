@@ -6,7 +6,7 @@ use crate::{
         symbols::{builtin::BuiltInSymbol, symbol::Symbol},
     },
 };
-use super::super::types::TypeHandlers;
+use super::super::{movie::MovieHandlers, types::TypeHandlers};
 
 pub struct PlayerDatumHandlers {}
 
@@ -15,6 +15,9 @@ impl PlayerDatumHandlers {
         match handler_name.into_builtin() {
             Some(BuiltInSymbol::Count) => Self::count(args),
             Some(BuiltInSymbol::Cursor) => TypeHandlers::cursor(args),
+            Some(BuiltInSymbol::ExternalParamCount) => MovieHandlers::external_param_count(args),
+            Some(BuiltInSymbol::ExternalParamName) => MovieHandlers::external_param_name(args),
+            Some(BuiltInSymbol::ExternalParamValue) => MovieHandlers::external_param_value(args),
             // `_key.keyPressed()` — no-arg form returns the currently-pressed
             // key character (Director 11.5: `_key.keyPressed() = SPACE`); the
             // single-arg form `_key.keyPressed(charOrCode)` tests a specific

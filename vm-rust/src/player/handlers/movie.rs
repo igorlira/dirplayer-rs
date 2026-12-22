@@ -882,12 +882,24 @@ impl MovieHandlers {
         })
     }
 
+    // string_value() also accepts integers. Preserve integer selectors for
+    // the one-based index lookup, while "1" still names a literal key.
+    fn external_param_key(selector: &Datum) -> Option<String> {
+        match selector {
+            Datum::Int(_) => None,
+            _ => selector.string_value().ok(),
+        }
+    }
+
     pub fn external_param_name(args: &Vec<DatumRef>) -> Result<DatumRef, ScriptError> {
         reserve_player_mut(|player| {
-            let datum = player.get_datum(&args[0]);
+            let selector = args.first().ok_or_else(|| {
+                ScriptError::new("externalParamName requires a name or index".to_string())
+            })?;
+            let datum = player.get_datum(selector);
 
             // Case 1: argument is a string (lookup by name, case-insensitive)
-            if let Ok(key) = datum.string_value() {
+            if let Some(key) = Self::external_param_key(datum) {
                 if player
                     .external_params
                     .keys()
@@ -902,7 +914,7 @@ impl MovieHandlers {
             // Case 2: argument is an integer (index)
             if let Ok(index) = datum.int_value() {
                 if index > 0 && (index as usize) <= player.external_params.len() {
-                    if let Some((key, _)) = player.external_params.iter().nth(index as usize - 1) {
+                    if let Some((key, _)) = player.external_params.get_index(index as usize - 1) {
                         return Ok(player.alloc_datum(Datum::String(key.clone())));
                     }
                 }
@@ -917,10 +929,13 @@ impl MovieHandlers {
 
     pub fn external_param_value(args: &Vec<DatumRef>) -> Result<DatumRef, ScriptError> {
         reserve_player_mut(|player| {
-            let datum = player.get_datum(&args[0]);
+            let selector = args.first().ok_or_else(|| {
+                ScriptError::new("externalParamValue requires a name or index".to_string())
+            })?;
+            let datum = player.get_datum(selector);
 
             // Case 1: argument is a string (lookup by name)
-            if let Ok(key) = datum.string_value() {
+            if let Some(key) = Self::external_param_key(datum) {
                 if let Some((_k, value)) = player
                     .external_params
                     .iter()
@@ -936,7 +951,7 @@ impl MovieHandlers {
             if let Ok(index) = datum.int_value() {
                 if index > 0 && (index as usize) <= player.external_params.len() {
                     if let Some((_key, value)) =
-                        player.external_params.iter().nth(index as usize - 1)
+                        player.external_params.get_index(index as usize - 1)
                     {
                         return Ok(player.alloc_datum(Datum::String(value.clone())));
                     }
