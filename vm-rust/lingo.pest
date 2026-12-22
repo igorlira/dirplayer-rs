@@ -226,6 +226,11 @@ if_inline   =  { if_kw ~ expr ~ then_kw ~ command }
 pass_kw     = @{ ^"pass" ~ !(alpha | digit | "_") }
 pass_stmt   =  { pass_kw }
 
+// `return EXPR` exits a runtime `do` string and supplies `the result`.
+// RETURN inside an expression remains the carriage-return constant.
+return_kw   = @{ ^"return" ~ !(alpha | digit | "_") }
+return_stmt =  { return_kw ~ expr? }
+
 // Legacy `sound <verb> <args>` command form, e.g. `sound fadeIn 2, 60`,
 // `sound stop 3`, `sound playFile 1, "snd"`. Director treats the word after
 // `sound` as a verb keyword (not a variable); the evaluator turns it into the
@@ -236,7 +241,7 @@ sound_kw        = @{ ^"sound" ~ !(alpha | digit | "_") }
 sound_verb      =  { ident }
 sound_statement =  { sound_kw ~ sound_verb ~ command_inline_args? }
 
-command    = _{ if_inline | pass_stmt | set_statement | delete_statement | assignment | put_statement | go_inline | sound_statement | command_inline | expr }
+command    = _{ if_inline | pass_stmt | return_stmt | set_statement | delete_statement | assignment | put_statement | go_inline | sound_statement | command_inline | expr }
 obj_prop   =  { "." }
 add        =  { "+" }
 subtract   =  { "-" }

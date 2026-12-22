@@ -11,6 +11,7 @@ use super::leechprotection::LeechProtectionXtra;
 use super::multiuser::{borrow_multiuser_manager_mut, MultiuserXtraManager};
 use super::openurl::OpenUrlXtra;
 use super::sysmenu::SysMenuXtra;
+use super::swmedia::ShockwaveMediaXtra;
 use super::xmlparser::{borrow_xmlparser_manager_mut, XmlParserXtraManager};
 
 pub fn is_xtra_registered(name: &str) -> bool {
@@ -27,6 +28,8 @@ pub fn is_xtra_registered(name: &str) -> bool {
         || name_lower == "openurl"
         || name_lower == "sysmenu"
         || name_lower == "budapi"
+        || name_lower == "swimport"
+        || name_lower == "swexport"
         || name_lower == "leechprotectionremovalhelp";
 }
 
@@ -39,6 +42,8 @@ pub fn get_registered_xtra_names() -> Vec<String> {
         "OpenURL".to_string(),
         "SysMenu".to_string(),
         "BudAPI".to_string(),
+        "SWImport".to_string(),
+        "SWExport".to_string(),
         "LeechProtectionRemovalHelp".to_string(),
     ];
     // Append any externally loaded xtras. Names are stored lowercased in
@@ -55,6 +60,9 @@ pub fn try_call_xtra_static_handler(
     name: &str,
     args: &Vec<DatumRef>,
 ) -> Option<Result<DatumRef, ScriptError>> {
+    if ShockwaveMediaXtra::has_static_handler(name) {
+        return Some(ShockwaveMediaXtra::call_handler(name, args));
+    }
     if OpenUrlXtra::has_handler(name) {
         return Some(OpenUrlXtra::call_handler(name, args));
     }
@@ -109,6 +117,15 @@ pub fn call_xtra_instance_handler(
     }
     let xtra_name_lower = xtra_name.to_lowercase();
     match xtra_name_lower.as_str() {
+        "swimport" | "swexport" => {
+            let method = handler_name.to_ascii_lowercase();
+            if (xtra_name_lower == "swimport" && method.starts_with("swim"))
+                || (xtra_name_lower == "swexport" && method.starts_with("swex"))
+            {
+                return ShockwaveMediaXtra::call_handler(handler_name, args);
+            }
+            return Err(ScriptError::new(format!("Unknown {xtra_name} handler {handler_name}")));
+        }
         "multiuser" => {
             return MultiuserXtraManager::call_instance_handler(handler_name, instance_id, args)
         }
@@ -215,6 +232,7 @@ pub fn create_xtra_instance(
         "xmlparser" => Ok(borrow_xmlparser_manager_mut(|x| x.create_instance(args))),
         "fileio" => Ok(borrow_fileio_manager_mut(|x| x.create_instance(args))),
         "curl" => Ok(super::curl::borrow_curl_manager_mut(|x| x.create_instance(args))),
+        "swimport" | "swexport" => Ok(0),
         // OpenURL, SysMenu, BudAPI and LeechProtectionRemovalHelp are
         // static-only — `new` still hands back
         // an opaque instance id for parity with the real Xtras, but the id
