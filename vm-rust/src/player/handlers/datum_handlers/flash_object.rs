@@ -67,6 +67,7 @@ pub fn resolve_flash_sprite(flash_ref: &FlashObjectRef) -> Option<i32> {
     find_sprite_for_flash_member(flash_ref.cast_lib, flash_ref.cast_member)
 }
 
+#[cfg(target_arch = "wasm32")]
 fn resolve_flash_sprite_in_player(player: &DirPlayer, flash_ref: &FlashObjectRef) -> Option<i32> {
     flash_ref.bound_sprite().or_else(|| {
         player.movie.score.channels.iter().find_map(|channel| {
@@ -102,6 +103,12 @@ impl FlashObjectDatumHandlers {
         reserve_player_mut(|player| Self::get_prop_with_player(player, obj_ref, prop_name))
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn get_prop_with_player(_: &mut DirPlayer, _: &DatumRef, _: &str) -> Result<DatumRef, ScriptError> {
+        Err(ScriptError::new("Flash properties require the browser Ruffle runtime".into()))
+    }
+
+    #[cfg(target_arch = "wasm32")]
     pub fn get_prop_with_player(
         player: &mut DirPlayer,
         obj_ref: &DatumRef,
@@ -234,6 +241,12 @@ impl FlashObjectDatumHandlers {
         reserve_player_mut(|player| Self::set_prop_with_player(player, datum, prop_name.as_str(), value))
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn set_prop_with_player(_: &mut DirPlayer, _: &DatumRef, _: &str, _: &Datum) -> Result<(), ScriptError> {
+        Err(ScriptError::new("Flash properties require the browser Ruffle runtime".into()))
+    }
+
+    #[cfg(target_arch = "wasm32")]
     pub fn set_prop_with_player(
         player: &mut DirPlayer,
         datum: &DatumRef,
@@ -257,6 +270,9 @@ impl FlashObjectDatumHandlers {
             None => return Err(ScriptError::new(format!("No sprite for Flash member {}:{}", flash_ref.cast_lib, flash_ref.cast_member))),
         };
         match ruffle_set_variable_global(sprite_num, &prop_path, &value) {
+            Ok(result) if result.as_bool() == Some(false) => {
+                Err(ScriptError::new(format!("Flash rejected property write to {}", prop_path)))
+            }
             Ok(_) => Ok(()),
             Err(e) => {
                 warn!("Failed to set Flash property {}: {:?}", prop_path, e);
@@ -269,12 +285,14 @@ impl FlashObjectDatumHandlers {
 
 /// Implicit Flash object properties retain their native scalar types. The
 /// explicit `sprite.setVariable(name, string)` API keeps its string semantics.
+#[cfg(any(test, target_arch = "wasm32"))]
 #[derive(Debug, PartialEq)]
 enum FlashPropertyValue {
     Number(f64),
     String(String),
 }
 
+#[cfg(any(test, target_arch = "wasm32"))]
 impl FlashPropertyValue {
     fn from_datum(value: &Datum) -> Result<Self, ScriptError> {
         match value {
@@ -287,6 +305,7 @@ impl FlashPropertyValue {
         }
     }
 
+    #[cfg(target_arch = "wasm32")]
     fn to_js(&self) -> JsValue {
         match self {
             Self::Number(value) => JsValue::from_f64(*value),
@@ -299,6 +318,58 @@ impl FlashPropertyValue {
 mod property_value_tests {
     use super::*;
     use crate::director::lingo::datum::datum_bool;
+
+    pub(super) fn flash_sprite() {
+        use crate::player::{
+            cast_lib::{CastLib, CastLibState},
+            score::SpriteChannel,
+        };
+        reserve_player_mut(|p| {
+            let mut cast = CastLib {
+                name: String::new(),
+                file_name: String::new(),
+                number: 1,
+                is_external: false,
+                state: CastLibState::Loaded,
+                lctx: None,
+                members: Default::default(),
+                scripts: Default::default(),
+                name_symbols: vec![],
+                preload_mode: 0,
+                capital_x: false,
+                dir_version: 0,
+                palette_id_offset: 0,
+                name_index: Default::default(),
+                font_table: Default::default(),
+            };
+            let member = cast
+                .create_member_at(1, "flash", &mut p.bitmap_manager)
+                .unwrap();
+            p.movie.cast_manager.casts.push(cast);
+            p.movie.score.channels = vec![SpriteChannel::new(0), SpriteChannel::new(1)];
+            p.movie.score.get_sprite_mut(1).member = Some(member);
+        });
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn native_sprite_properties_report_missing_flash_runtime() {
+        use crate::player::{
+            score::{sprite_get_prop, sprite_set_prop},
+            symbols::symbol_table::init_symbol_table,
+            testing::{TestPlayer, run_test},
+        };
+        init_symbol_table();
+        run_test(async {
+            let _player = TestPlayer::new();
+            flash_sprite();
+            let prop = Symbol::from_str("customFlashValue");
+            let read = reserve_player_mut(|p| sprite_get_prop(p, 1, prop));
+            assert!(read.err().unwrap().message.contains("browser Ruffle runtime"));
+            let write = sprite_set_prop(1, prop, Datum::Int(42));
+            assert!(write.unwrap_err().message.contains("browser Ruffle runtime"));
+        });
+    }
 
     #[test]
     fn numeric_awards_remain_numbers_across_repeated_assignments() {

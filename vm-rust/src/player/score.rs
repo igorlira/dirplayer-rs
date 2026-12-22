@@ -5296,73 +5296,33 @@ pub fn sprite_set_prop(sprite_id: i16, prop_name: Symbol, value: Datum) -> Resul
                 Ok(())
             },
         ),       
-        _ => {
-            let flash_root = borrow_sprite_mut(
-                sprite_id,
-                |player| {
-                    player.movie.score.get_sprite(sprite_id)
-                        .and_then(|sprite| sprite_flash_root(player, sprite, sprite_id))
-                },
-                |sprite, flash_root| {
-                    // First pass: try to set on a behavior that already declares/has the property
-                    let first_pass = sprite
-                        .script_instance_list
-                        .iter()
-                        .find_map(|behavior| {
-                            reserve_player_mut(|player| {
-                                let value_ref = player.alloc_datum(value.clone());
-                                match script_set_prop(
-                                    player,
-                                    behavior,
-                                    prop_name,
-                                    &value_ref,
-                                    true,
-                                ) {
-                                    Ok(_) => Some(Ok(())),
-                                    Err(_) => None,
-                                }
-                            })
-                        });
-                    match (first_pass, flash_root) {
-                        (Some(result), _) => result.map(|_| None),
-                        (None, Some(root)) => Ok(Some(root)),
-                        (None, None) => {
-                            // No behavior declares this property. Director allows dynamic
-                            // creation of behavior properties via assignment, so create it
-                            // on the first behavior (e.g. cs `sprite(N).pCustomData = ...`
-                            // on a sprite whose only behavior doesn't declare pCustomData).
-                            if let Some(first_behavior) = sprite.script_instance_list.first().cloned() {
-                                reserve_player_mut(|player| {
-                                    let value_ref = player.alloc_datum(value.clone());
-                                    script_set_prop(
-                                        player,
-                                        &first_behavior,
-                                        prop_name,
-                                        &value_ref,
-                                        false,
-                                    ).map(|_| None)
-                                })
-                            } else {
-                                eprintln!(
-                                    "Warning: Cannot set prop {} of sprite (no behaviors)",
-                                    prop_name
-                                );
-                                Ok(None)
-                            }
-                        }
-                    }
-                },
-            )?;
-            // Release the sprite borrow before entering the Flash bridge.
-            if let Some(root) = flash_root {
-                reserve_player_mut(|player| {
-                    let root_ref = player.alloc_datum(root);
-                    FlashObjectDatumHandlers::set_prop_with_player(player, &root_ref, prop_name.as_str(), &value)
-                })
+        _ => reserve_player_mut(|player| {
+            let sprite = player.movie.score.get_sprite(sprite_id);
+            let root = sprite.and_then(|s| sprite_flash_root(player, s, sprite_id));
+            let fallback = sprite.map(|s| s.script_instance_list.clone()).unwrap_or_default();
+            // Match sprite_get_prop: behaviours attached using scriptInstanceList
+            // may exist only in the live list, outside the score's original Vec.
+            let instances = player.get_sprite_script_instance_ids(sprite_id, &fallback);
+            let value_ref = player.alloc_datum(value.clone());
+            for behavior in &instances {
+                if script_set_prop(player, behavior, prop_name, &value_ref, true).is_ok() {
+                    return Ok(());
+                }
+            }
+            if let Some(root) = root {
+                let root_ref = player.alloc_datum(root);
+                return FlashObjectDatumHandlers::set_prop_with_player(
+                    player, &root_ref, prop_name.as_str(), &value,
+                );
+            }
+            // Undeclared properties on ordinary sprites are created dynamically.
+            if let Some(first) = instances.first() {
+                script_set_prop(player, first, prop_name, &value_ref, false)
             } else {
+                eprintln!("Warning: Cannot set prop {} of sprite (no behaviors)", prop_name);
                 Ok(())
             }
-        },
+        }),
     };
     if result.is_ok() {
         // Mark the channel as script-written. `begin_sprites` clears this right

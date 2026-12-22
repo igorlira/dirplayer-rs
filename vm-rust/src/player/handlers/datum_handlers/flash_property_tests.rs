@@ -1,19 +1,17 @@
 //! Tests the real WASM bridge and VM dispatch against a small JS object fixture.
 //! This isolates Director-side transport; it does not emulate a Flash runtime.
+use super::property_value_tests::flash_sprite;
 use super::*;
 use crate::player::{
     DirPlayer, PLAYER_OPT,
     allocator::ScriptInstanceAllocatorTrait,
     cast_lib::CastMemberRef,
-    cast_lib::{CastLib, CastLibState},
-    cast_member::{CastMember, CastMemberType, FlashMember},
     handlers::types::TypeUtils,
-    score::{SpriteChannel, sprite_get_prop, sprite_set_prop},
+    score::{sprite_get_prop, sprite_set_prop},
     script::ScriptInstance,
     symbols::symbol_table::init_symbol_table,
 };
 use wasm_bindgen_test::*;
-wasm_bindgen_test_configure!(run_in_browser);
 
 #[wasm_bindgen(inline_js = "
 let root;
@@ -30,6 +28,7 @@ export function installFlashPropertyFixture() {
   };
   globalThis.dirplayer_ruffleSetVariable = (sprite, path, value) => {
     if (sprite !== 1) throw new Error('wrong sprite');
+    if (path.endsWith('.rejected')) return false;
     const keys = path.split('.').slice(1);
     const last = keys.pop();
     keys.reduce((obj, key) => obj[key], root)[last] = value;
@@ -122,45 +121,6 @@ fn flash_subscripts_are_zero_based_and_preserve_literal_key_case() {
     });
 }
 
-fn flash_sprite() {
-    reserve_player_mut(|p| {
-        let mut cast = CastLib {
-            name: String::new(),
-            file_name: String::new(),
-            number: 1,
-            is_external: false,
-            state: CastLibState::Loaded,
-            lctx: None,
-            members: Default::default(),
-            scripts: Default::default(),
-            name_symbols: vec![],
-            preload_mode: 0,
-            capital_x: false,
-            dir_version: 0,
-            palette_id_offset: 0,
-            name_index: Default::default(),
-            font_table: Default::default(),
-        };
-        cast.insert_member(
-            1,
-            CastMember::new(
-                1,
-                CastMemberType::Flash(FlashMember {
-                    data: vec![],
-                    reg_point: (0, 0),
-                    flash_info: None,
-                }),
-            ),
-        );
-        p.movie.cast_manager.casts.push(cast);
-        p.movie.score.channels = vec![SpriteChannel::new(0), SpriteChannel::new(1)];
-        p.movie.score.get_sprite_mut(1).member = Some(CastMemberRef {
-            cast_lib: 1,
-            cast_member: 1,
-        });
-    });
-}
-
 #[wasm_bindgen_test]
 fn unknown_flash_sprite_properties_reach_the_root_but_declared_behavior_properties_win() {
     setup();
@@ -213,4 +173,58 @@ async fn text_evaluator_reads_and_writes_flash_array_indices() {
     eval_lingo_command("cars[0] = 99".into()).await.unwrap();
     let result = eval_lingo_expr_runtime("cars[0]".into()).await.unwrap();
     reserve_player_mut(|p| assert_eq!(p.get_datum(&result).int_value().unwrap(), 99));
+}
+
+#[wasm_bindgen_test]
+fn explicitly_rejected_property_write_is_reported() {
+    setup();
+    flash_sprite();
+    let error = sprite_set_prop(1, Symbol::from_str("rejected"), Datum::Int(12)).unwrap_err();
+    assert!(error.message.contains("rejected"));
+    assert!(fixture_value("rejected").is_undefined());
+}
+
+#[wasm_bindgen_test]
+fn runtime_attached_behavior_takes_priority_on_reads_and_writes() {
+    use crate::director::lingo::datum::DatumType;
+    setup();
+    flash_sprite();
+    let score = Symbol::from_str("score");
+    reserve_player_mut(|p| {
+        let initial = p.alloc_datum(Datum::Int(7));
+        let behavior = p.allocator.alloc_script_instance(ScriptInstance {
+            instance_id: 1,
+            script: CastMemberRef {
+                cast_lib: 1,
+                cast_member: 2,
+            },
+            ancestor: None,
+            properties: [(score, initial)].into_iter().collect(),
+            begin_sprite_called: false,
+        });
+        let item = p.alloc_datum(Datum::ScriptInstanceRef(behavior));
+        let list = p.alloc_datum(Datum::List(DatumType::List, [item].into(), false));
+        p.cache_script_instance_list(1, list.clone(), vec![]);
+        p.note_script_instance_list_mutation(&list);
+        assert!(
+            p.movie
+                .score
+                .get_sprite(1)
+                .unwrap()
+                .script_instance_list
+                .is_empty()
+        );
+        assert_eq!(
+            sprite_get_prop(p, 1, score).unwrap().int_value().unwrap(),
+            7
+        );
+    });
+    sprite_set_prop(1, score, Datum::Int(99)).unwrap();
+    assert_eq!(fixture_value("score").as_f64(), Some(0.0));
+    reserve_player_mut(|p| {
+        assert_eq!(
+            sprite_get_prop(p, 1, score).unwrap().int_value().unwrap(),
+            99
+        )
+    });
 }

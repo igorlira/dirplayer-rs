@@ -1,4 +1,8 @@
 #![allow(static_mut_ref)]
+// Configure the whole library test binary once, across all browser suites.
+#[cfg(all(test, target_arch = "wasm32"))]
+wasm_bindgen_test::wasm_bindgen_test_configure!(run_in_browser);
+
 pub mod cursor;
 pub mod io;
 pub mod js_api;
