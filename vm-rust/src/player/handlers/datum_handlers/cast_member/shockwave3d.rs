@@ -2591,8 +2591,6 @@ impl Shockwave3dMemberHandlers {
                                                 + src_ref.cast_member.max(0);
                                             -(raw.min(30000)) as i16
                                         };
-                                        player.flash_texture_targets
-                                            .insert(synthetic, (member_ref.clone(), obj_name.clone()));
                                         // Transparent 1×1 placeholder so the plane isn't the default
                                         // checker (primitive fallback) until the first Flash frame lands.
                                         if let Some(member) = player.movie.cast_manager.find_mut_member_by_ref(&member_ref) {
@@ -2603,8 +2601,10 @@ impl Shockwave3dMemberHandlers {
                                                         ph.extend_from_slice(&1u32.to_le_bytes());
                                                         ph.extend_from_slice(&1u32.to_le_bytes());
                                                         ph.extend_from_slice(&[0u8, 0, 0, 0]);
-                                                        scene.set_texture_image(Symbol::from_str(&obj_name.clone()), ph);
+                                                        scene.set_texture_image(obj_sym, ph);
                                                     }
+                                                    scene.flash_texture_sources.insert(obj_sym, synthetic);
+                                                    player.flash_texture_targets.insert(synthetic, (member_ref.clone(), obj_name.clone()));
                                                 }
                                             }
                                         }
@@ -2793,6 +2793,7 @@ impl Shockwave3dMemberHandlers {
                             mesh_content_version: 0,
                             texture_content_version: 0,
                             texture_image_versions: HashMap::new(),
+                            flash_texture_sources: HashMap::new(),
                             model_root_com: HashMap::new(),
                         };
                         empty_scene.nodes.push(W3dNode {

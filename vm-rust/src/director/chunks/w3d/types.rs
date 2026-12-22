@@ -503,6 +503,8 @@ pub struct W3dScene {
     pub texture_content_version: u64,
     /// Per-image mutation generations; dimensions/byte length cannot detect recolors.
     pub texture_image_versions: HashMap<Symbol, u64>,
+    /// Only this offscreen Flash source may repaint the named image.
+    pub(crate) flash_texture_sources: HashMap<Symbol, i16>,
     /// Per skinned model (lowercased node name): the biped COM that Director folds
     /// into the model node at import — the root bone's frame-0 pose from the model's
     /// reference motion. Recorded here so the renderer strips exactly the matrix the
@@ -521,6 +523,20 @@ impl W3dScene {
     /// Replace actual image content, invalidating only this GPU texture. Equal
     /// captures are common for static Flash textures and need no upload.
     pub fn set_texture_image(&mut self, name: Symbol, data: Vec<u8>) -> bool {
+        // An explicit assignment ends the previous capture even when the
+        // pixels happen to match its last frame.
+        self.flash_texture_sources.remove(&name);
+        self.replace_texture_pixels(name, data)
+    }
+
+    pub(crate) fn set_flash_texture_frame(&mut self, name: Symbol, source: i16, data: Vec<u8>) -> bool {
+        if self.flash_texture_sources.get(&name) != Some(&source) {
+            return false;
+        }
+        self.replace_texture_pixels(name, data)
+    }
+
+    fn replace_texture_pixels(&mut self, name: Symbol, data: Vec<u8>) -> bool {
         if self.texture_images.get(&name) == Some(&data) { return false; }
         let version = Self::next_texture_version();
         self.texture_images.insert(name, data);
@@ -530,6 +546,7 @@ impl W3dScene {
     }
 
     pub fn remove_texture_image(&mut self, name: &Symbol) -> bool {
+        self.flash_texture_sources.remove(name);
         if self.texture_images.remove(name).is_none() { return false; }
         self.texture_image_versions.remove(name);
         self.texture_content_version = Self::next_texture_version();
@@ -543,6 +560,7 @@ impl W3dScene {
     /// Stamp newly parsed/restored sources, including replacement worlds with
     /// the same names, dimensions and counts as the previously rendered world.
     pub fn invalidate_texture_images(&mut self) {
+        self.flash_texture_sources.clear();
         let version = Self::next_texture_version();
         self.texture_image_versions = self.texture_images.keys().map(|name| (*name, version)).collect();
         self.texture_content_version = version;
@@ -1043,6 +1061,27 @@ fn encode_tga_rgba(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
 #[cfg(test)]
 mod texture_generation_tests {
     use super::*;
+
+    #[test]
+    fn late_flash_frames_cannot_repaint_a_reassigned_deleted_or_restored_image() {
+        let mut scene = W3dScene::default();
+        let name = Symbol::from_str("poster");
+        scene.flash_texture_sources.insert(name, -1);
+        assert!(scene.set_flash_texture_frame(name, -1, vec![1]));
+        assert!(!scene.set_texture_image(name, vec![1]));
+        let version = scene.texture_image_version(&name);
+        assert!(!scene.set_flash_texture_frame(name, -1, vec![2]));
+        assert_eq!(scene.texture_image_version(&name), version);
+        scene.flash_texture_sources.insert(name, -2);
+        assert!(!scene.set_flash_texture_frame(name, -1, vec![3]));
+        assert!(scene.set_flash_texture_frame(name, -2, vec![4]));
+        scene.remove_texture_image(&name);
+        assert!(!scene.set_flash_texture_frame(name, -2, vec![5]));
+        assert!(!scene.texture_images.contains_key(&name));
+        scene.flash_texture_sources.insert(name, -1);
+        scene.invalidate_texture_images();
+        assert!(!scene.set_flash_texture_frame(name, -1, vec![6]));
+    }
 
     #[test]
     fn same_size_recolor_invalidates_only_changed_image() {

@@ -5,8 +5,6 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen_test::*;
 use web_sys::{HtmlCanvasElement, WebGl2RenderingContext as Gl, WebGlTexture};
 
-wasm_bindgen_test_configure!(run_in_browser);
-
 fn context() -> WebGL2Context {
     init_symbol_table();
     let canvas: HtmlCanvasElement = web_sys::window()
@@ -234,7 +232,9 @@ fn captured_flash_frames_with_equal_dimensions_reach_the_gpu() {
             bg_color: None,
             ambient_color: None,
         };
-        let scene = std::rc::Rc::new(W3dScene::default());
+        let mut scene = W3dScene::default();
+        scene.flash_texture_sources.insert(name, -1);
+        let scene = std::rc::Rc::new(scene);
         let w3d = Shockwave3dMember {
             runtime_state: Shockwave3dRuntimeState::from_info(&info, Some(&scene)),
             info,
@@ -296,4 +296,30 @@ fn captured_flash_frames_with_equal_dimensions_reach_the_gpu() {
         assert_eq!(generation != last_generation, changed);
         last_generation = generation;
     }
+    // Exercise the actual exported callback after script assignment and deletion.
+    let with_scene = |edit: &dyn Fn(&mut W3dScene)| {
+        reserve_player_mut(|p| {
+            let world = p
+                .movie
+                .cast_manager
+                .find_mut_member_by_ref(&member_ref)
+                .unwrap()
+                .member_type
+                .as_shockwave3d_mut()
+                .unwrap();
+            edit(world.scene_mut().unwrap());
+        });
+    };
+    let replacement = image([0, 255, 0, 255]);
+    with_scene(&|scene| {
+        scene.set_texture_image(name, replacement.clone());
+    });
+    crate::update_flash_frame(-1, 1, 1, &[255, 0, 0, 255]);
+    with_scene(&|scene| {
+        assert_eq!(scene.texture_images[&name], replacement);
+        scene.flash_texture_sources.insert(name, -1);
+        scene.remove_texture_image(&name);
+    });
+    crate::update_flash_frame(-1, 1, 1, &[255, 0, 0, 255]);
+    with_scene(&|scene| assert!(!scene.texture_images.contains_key(&name)));
 }

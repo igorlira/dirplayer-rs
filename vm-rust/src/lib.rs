@@ -1,4 +1,8 @@
 #![allow(static_mut_ref)]
+// Configure the whole library test binary once, across all browser suites.
+#[cfg(all(test, target_arch = "wasm32"))]
+wasm_bindgen_test::wasm_bindgen_test_configure!(run_in_browser);
+
 pub mod cursor;
 pub mod io;
 pub mod js_api;
@@ -1527,7 +1531,7 @@ pub fn update_flash_frame(sprite_num: i32, width: u32, height: u32, rgba_data: &
                 if let Some(member) = player.movie.cast_manager.find_mut_member_by_ref(&member_ref) {
                     if let Some(w3d) = member.member_type.as_shockwave3d_mut() {
                         if let Some(scene) = w3d.scene_mut() {
-                            scene.set_texture_image(Symbol::from_str(&tex_name), tex_data);
+                            scene.set_flash_texture_frame(Symbol::from_str(&tex_name), key, tex_data);
                         }
                     }
                 }
