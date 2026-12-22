@@ -49,23 +49,36 @@ window.addEventListener(EVT_EVENT, (ev) => {
   }
 });
 
-function bridgeCall<T = unknown>(payload: Record<string, unknown>): Promise<T> {
+function bridgeCall<T = unknown>(payload: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
   const requestId = nextRequest++;
   return new Promise<T>((resolve, reject) => {
+    const cancel = () => {
+      pendingRequests.delete(requestId);
+      reject(new Error('Ruffle bridge request cancelled'));
+    };
+    if (signal?.aborted) return cancel();
+    signal?.addEventListener('abort', cancel, { once: true });
+    const cleanup = () => signal?.removeEventListener('abort', cancel);
     pendingRequests.set(requestId, {
-      resolve: (v) => resolve(v as T),
-      reject,
+      resolve: (v) => { cleanup(); resolve(v as T); },
+      reject: (e) => { cleanup(); reject(e); },
     });
-    window.dispatchEvent(new CustomEvent(REQ_EVENT, {
-      detail: { requestId, ...payload },
-    }));
+    try {
+      window.dispatchEvent(new CustomEvent(REQ_EVENT, {
+        detail: { requestId, ...payload },
+      }));
+    } catch (error) {
+      cleanup();
+      pendingRequests.delete(requestId);
+      reject(error);
+    }
   });
 }
 
 /** True when the main-world bridge host is reachable AND has Ruffle ready. */
-export async function isBridgeReady(): Promise<boolean> {
+export async function isBridgeReady(signal?: AbortSignal): Promise<boolean> {
   try {
-    return await bridgeCall<boolean>({ method: 'isReady' });
+    return await bridgeCall<boolean>({ method: 'isReady' }, signal);
   } catch {
     return false;
   }
@@ -76,19 +89,20 @@ export async function isBridgeReady(): Promise<boolean> {
  * handful of times because the bridge host script may still be parsing
  * when the first request fires.
  */
-export async function waitForBridge(timeoutMs = 5000): Promise<boolean> {
+export async function waitForBridge(timeoutMs = 5000, signal?: AbortSignal): Promise<boolean> {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
-    if (await isBridgeReady()) return true;
+    if (await isBridgeReady(signal)) return true;
+    if (signal?.aborted) return false;
     await new Promise((r) => setTimeout(r, 50));
   }
   return false;
 }
 
-export async function bridgeCreatePlayer(): Promise<string> {
+export async function bridgeCreatePlayer(signal?: AbortSignal): Promise<string> {
   const { playerId } = await bridgeCall<{ playerId: string }>({
     method: 'createPlayer',
-  });
+  }, signal);
   return playerId;
 }
 
@@ -96,15 +110,17 @@ export function bridgeCallMethod(
   playerId: string,
   methodName: string,
   args: unknown[] = [],
+  signal?: AbortSignal,
 ): Promise<unknown> {
-  return bridgeCall({ method: 'callMethod', playerId, methodName, args });
+  return bridgeCall({ method: 'callMethod', playerId, methodName, args }, signal);
 }
 
 export function bridgeGetProp(
   playerId: string,
   propName: string,
+  signal?: AbortSignal,
 ): Promise<unknown> {
-  return bridgeCall({ method: 'getProp', playerId, propName });
+  return bridgeCall({ method: 'getProp', playerId, propName }, signal);
 }
 
 export function bridgeSetProp(
@@ -115,8 +131,8 @@ export function bridgeSetProp(
   return bridgeCall({ method: 'setProp', playerId, propName, value });
 }
 
-export function bridgeDestroyPlayer(playerId: string): Promise<void> {
-  return bridgeCall({ method: 'destroyPlayer', playerId });
+export function bridgeDestroyPlayer(playerId: string, signal?: AbortSignal): Promise<void> {
+  return bridgeCall({ method: 'destroyPlayer', playerId }, signal);
 }
 
 /**
@@ -300,4 +316,10 @@ export function bridgeOnEvent(
  */
 export function isBridgeRequired(): boolean {
   return (window as { customElements?: unknown }).customElements == null;
+}
+
+/** Read a rendered canvas in the main world; closed/isolated shadow roots cannot be read here. */
+export async function bridgeCapturePixels(playerId: string, width: number, height: number, signal?: AbortSignal): Promise<Uint8Array> {
+  const pixels = await bridgeCall<number[]>({ method: 'capturePixels', playerId, width, height }, signal);
+  return new Uint8Array(pixels);
 }

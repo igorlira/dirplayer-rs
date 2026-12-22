@@ -1096,6 +1096,13 @@ impl CastMemberRefHandlers {
                 if let CastMemberType::Flash(flash) = &cast_member.member_type {
                     let (l, t, r, b) = flash.effective_rect();
                     match prop.into_builtin() {
+                        Some(BuiltInSymbol::Image) => {
+                            let bitmap = flash.poster_image.upgrade().ok_or_else(|| ScriptError::new(
+                                "Flash image must be prepared before a synchronous property read".to_string(),
+                            ))?;
+                            Ok(Datum::BitmapRef(player.bitmap_manager.add_ephemeral_bitmap((*bitmap).clone())))
+                        }
+                        _ if prop.eq_ignore_ascii_case("posterFrame") => Ok(Datum::Int(flash.poster_frame as i32)),
                         Some(BuiltInSymbol::Width) => Ok(Datum::Int((r - l) as i32)),
                         Some(BuiltInSymbol::Height) => Ok(Datum::Int((b - t) as i32)),
                         Some(BuiltInSymbol::Rect) => Ok(Datum::Rect([l as f64, t as f64, r as f64, b as f64], 0)),
@@ -1335,6 +1342,19 @@ impl CastMemberRefHandlers {
                 VectorShapeMemberHandlers::set_prop(player, member_ref, prop, value)
             }),
             CastMemberTypeId::Flash => {
+                if prop.eq_ignore_ascii_case("posterFrame") {
+                    let frame = value.int_value()?.max(1) as u32;
+                    return reserve_player_mut(|player| {
+                        let flash = player.movie.cast_manager.find_member_by_ref_mut(member_ref)
+                            .and_then(|member| member.member_type.as_flash_mut())
+                            .ok_or_else(|| ScriptError::new("Flash member not found".to_string()))?;
+                        if flash.poster_frame != frame {
+                            flash.poster_frame = frame;
+                            flash.poster_image = Default::default();
+                        }
+                        Ok(())
+                    });
+                }
                 // `member.fileName = <path/url>` — "refers to the name of the file
                 // assigned to a linked cast member. Read/write ... also accepts
                 // URLs ... to minimize download time, use preloadNetThing() ...
@@ -1350,6 +1370,9 @@ impl CastMemberRefHandlers {
                 if prop.eq_ignore_ascii_case("filename") || prop.eq_ignore_ascii_case("pathname") {
                     let url = value.string_value()?;
                     return reserve_player_mut(|player| {
+                        let source_url = player.net_manager.find_task_by_url(&url)
+                            .and_then(|id| player.net_manager.get_task(id))
+                            .map(|task| task.resolved_url.to_string());
                         let bytes = player
                             .net_manager
                             .find_task_by_url(&url)
@@ -1362,7 +1385,9 @@ impl CastMemberRefHandlers {
                                 {
                                     if let CastMemberType::Flash(flash) = &mut cm.member_type {
                                         flash.data = bytes;
+                                        flash.source_url = source_url;
                                         flash.flash_info = None;
+                                        flash.poster_image = Default::default();
                                     }
                                 }
                             }

@@ -249,6 +249,24 @@
           respond(requestId, safeClone(resolved));
           break;
         }
+        case 'capturePixels': {
+          if (!Number.isSafeInteger(m.width) || !Number.isSafeInteger(m.height)
+              || m.width < 1 || m.height < 1 || m.width > 65535 || m.height > 65535
+              || m.width * m.height * 4 > 32 * 1024 * 1024) {
+            throw new Error('Flash poster dimensions are invalid or oversized');
+          }
+          const player = players.get(playerId);
+          if (!player) throw new Error('player not registered: ' + playerId);
+          const canvas = player.shadowRoot?.querySelector('canvas') || player.querySelector('canvas');
+          if (!canvas || !canvas.width || !canvas.height) throw new Error('Flash canvas is unavailable');
+          const scratch = document.createElement('canvas');
+          scratch.width = m.width; scratch.height = m.height;
+          const context = scratch.getContext('2d', { willReadFrequently: true });
+          if (!context) throw new Error('Canvas2D is unavailable');
+          context.drawImage(canvas, 0, 0, m.width, m.height);
+          respond(requestId, Array.from(context.getImageData(0, 0, m.width, m.height).data));
+          break;
+        }
         case 'getProp': {
           const player = players.get(playerId);
           if (!player) throw new Error('player not registered: ' + playerId);

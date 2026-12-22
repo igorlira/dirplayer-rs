@@ -1,0 +1,71 @@
+
+> app@0.8.1 test
+> react-scripts test --watchAll=false --runInBand --runTestsByPath src/services/flashPosterRenderer.test.ts
+
+FAIL src/services/flashPosterRenderer.test.ts (5.58 s)
+  ✓ serializes poster seeks and reuses matching SWF bytes (13 ms)
+  ✕ copies incoming WASM bytes before queuing and returns independent pixels (3 ms)
+  ✓ movie reset rejects queued work and removes offscreen players (1 ms)
+  ✓ the containing SWF URL participates in player reuse (3 ms)
+  ✓ bounds offscreen player retention (2 ms)
+  ✕ a hung player load fails within the capture timeout (2 ms)
+  ✕ rejects invalid or oversized dimensions before creating a player (5002 ms)
+
+  ● copies incoming WASM bytes before queuing and returns independent pixels
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 1
+    Received: 99
+
+      73 |   const second = renderFlashPoster(swf(), 2, 2, 1, loadRuffle);
+      74 |   await ticks();
+    > 75 |   expect((await second)[0]).toBe(1);
+         |                             ^
+      76 |   expect(created).toHaveLength(1);
+      77 | });
+      78 |
+
+      at Object.<anonymous> (src/services/flashPosterRenderer.test.ts:75:29)
+
+  ● a hung player load fails within the capture timeout
+
+    expect(received).toContain(expected) // indexOf
+
+    Expected substring: "timed out"
+    Received string:    "pending"
+
+      112 |     () => { outcome = 'resolved'; }, (error: Error) => { outcome = error.message; });
+      113 |   await ticks(520);
+    > 114 |   expect(outcome).toContain('timed out');
+          |                   ^
+      115 |   await request;
+      116 |   expect(created[0].isConnected).toBe(false);
+      117 | });
+
+      at Object.<anonymous> (src/services/flashPosterRenderer.test.ts:114:19)
+
+  ● rejects invalid or oversized dimensions before creating a player
+
+    thrown: "Exceeded timeout of 5000 ms for a test.
+    Use jest.setTimeout(newTimeout) to increase the timeout value, if this is a long-running test."
+
+      117 | });
+      118 |
+    > 119 | test('rejects invalid or oversized dimensions before creating a player', async () => {
+          | ^
+      120 |   for (const width of [0, -1, NaN, Infinity, 100000]) {
+      121 |     const request = renderFlashPoster(swf(), width, 2, 1, loadRuffle);
+      122 |     const outcome = request.catch((error: Error) => error.message);
+
+      at Object.<anonymous> (src/services/flashPosterRenderer.test.ts:119:1)
+      at TestScheduler.scheduleTests (../../../../Example-Projects/dirplayer-rs/node_modules/@jest/core/build/TestScheduler.js:333:13)
+      at runJest (../../../../Example-Projects/dirplayer-rs/node_modules/@jest/core/build/runJest.js:404:19)
+      at _run10000 (../../../../Example-Projects/dirplayer-rs/node_modules/@jest/core/build/cli/index.js:320:7)
+      at runCLI (../../../../Example-Projects/dirplayer-rs/node_modules/@jest/core/build/cli/index.js:173:3)
+
+Test Suites: 1 failed, 1 total
+Tests:       3 failed, 4 passed, 7 total
+Snapshots:   0 total
+Time:        5.981 s
+Ran all test suites within paths "src/services/flashPosterRenderer.test.ts".

@@ -1,0 +1,39 @@
+
+> app@0.8.1 test
+> react-scripts test --watchAll=false --runInBand --runTestsByPath src/services/flashPosterRenderer.test.ts
+
+FAIL src/services/flashPosterRenderer.test.ts
+  ✓ serializes poster seeks and reuses matching SWF bytes (12 ms)
+  ✓ copies incoming WASM bytes before queuing and returns independent pixels (3 ms)
+  ✓ movie reset rejects queued work and removes offscreen players (1 ms)
+  ✓ the containing SWF URL participates in player reuse (2 ms)
+  ✓ bounds offscreen player retention (6 ms)
+  ✓ a hung player load fails within the capture timeout (2 ms)
+  ✓ rejects invalid or oversized dimensions before creating a player (1 ms)
+  ✓ captures through the extension bridge with the same source and frame (1 ms)
+  ✓ a new movie does not wait for an old stalled load (2 ms)
+  ✓ out-of-range poster requests share the clamped final-frame cache (1 ms)
+  ✕ a reset during bridge capture cannot return the old movie pixels (2 ms)
+
+  ● a reset during bridge capture cannot return the old movie pixels
+
+    expect(received).toContain(expected) // indexOf
+
+    Expected substring: "reset"
+    Received string:    "returned old pixels"
+
+      185 |   await ticks(); expect(bridge.bridgeCapturePixels).toHaveBeenCalled();
+      186 |   resetFlashPosters(); finishCapture(new Uint8Array(16));
+    > 187 |   await ticks(); expect(await request).toContain('reset');
+          |                                        ^
+      188 |   expect(player.isConnected).toBe(false);
+      189 | });
+      190 |
+
+      at Object.<anonymous> (src/services/flashPosterRenderer.test.ts:187:40)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 10 passed, 11 total
+Snapshots:   0 total
+Time:        0.54 s, estimated 1 s
+Ran all test suites within paths "src/services/flashPosterRenderer.test.ts".

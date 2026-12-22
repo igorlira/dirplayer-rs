@@ -641,6 +641,34 @@ pub async fn player_set_obj_prop(
     }
 }
 
+/// Only Flash image materialization requires an asynchronous property read.
+pub fn obj_prop_needs_prepare(player: &DirPlayer, obj_ref: &DatumRef, prop: Symbol) -> bool {
+    if prop != BuiltInSymbol::Image { return false; }
+    match player.get_datum(obj_ref) {
+        Datum::CastMember(member_ref) => player.movie.cast_manager.find_member_by_ref(member_ref)
+            .and_then(|member| member.member_type.as_flash())
+            .map_or(false, |flash| flash.poster_image.upgrade().is_none()),
+        _ => false,
+    }
+}
+
+pub async fn prepare_obj_prop(obj_ref: &DatumRef, prop: Symbol) -> Result<(), ScriptError> {
+    if prop != BuiltInSymbol::Image { return Ok(()); }
+    let member_ref = reserve_player_ref(|player| match player.get_datum(obj_ref) {
+        Datum::CastMember(member_ref) => Some(member_ref.clone()),
+        _ => None,
+    });
+    if let Some(member_ref) = member_ref {
+        crate::player::handlers::datum_handlers::flash_image::prepare_image(&member_ref).await?;
+    }
+    Ok(())
+}
+
+pub async fn get_obj_prop_async(obj_ref: &DatumRef, prop: Symbol) -> Result<DatumRef, ScriptError> {
+    prepare_obj_prop(obj_ref, prop).await?;
+    reserve_player_mut(|player| get_obj_prop(player, obj_ref, prop))
+}
+
 pub fn get_obj_prop(
     player: &mut DirPlayer,
     obj_ref: &DatumRef,
