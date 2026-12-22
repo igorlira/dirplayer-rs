@@ -1821,6 +1821,7 @@ impl WebGL2Renderer {
                                 h,
                                 paused_at_start,
                                 asserted_frame,
+                                &crate::player::flash_media::embedded_base(player, &member_ref),
                             );
                             player.flash_sprite_loaded.insert(dispatch_key);
                         }

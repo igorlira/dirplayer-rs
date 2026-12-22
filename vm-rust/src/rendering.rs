@@ -3228,6 +3228,7 @@ pub fn render_score_to_bitmap_with_offset(
                             h,
                             paused_at_start,
                             asserted_frame,
+                            &crate::player::flash_media::embedded_base(player, &member_ref),
                         );
                         player.flash_sprite_loaded.insert(dispatch_key);
                     }
