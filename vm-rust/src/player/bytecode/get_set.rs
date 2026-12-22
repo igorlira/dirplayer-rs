@@ -56,6 +56,9 @@ impl GetSetUtils {
         player: &mut DirPlayer,
         prop_name: Symbol,
     ) -> Result<Datum, ScriptError> {
+        if let Some(value) = crate::player::xtra::swmedia::ShockwaveMediaXtra::global_property(prop_name.as_str()) {
+            return Ok(value);
+        }
         match prop_name.into_builtin() {
             Some(BuiltInSymbol::_Player) => Ok(Datum::PlayerRef),
             Some(BuiltInSymbol::_Movie) => Ok(Datum::MovieRef),

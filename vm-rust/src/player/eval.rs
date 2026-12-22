@@ -79,6 +79,9 @@ pub enum LingoExpr {
     /// chain is being walked) it's effectively a no-op; we evaluate to
     /// Void.
     Pass,
+    /// Return from a runtime text command, without exiting the bytecode
+    /// handler that called `do`. The command runner propagates its stop flag.
+    Return(Box<LingoExpr>),
 }
 
 /// Evaluate a static Lingo expression. This does not support function calls.
@@ -1125,6 +1128,12 @@ pub fn parse_lingo_rule_runtime(
             Ok(LingoExpr::IfThen(Box::new(cond), Box::new(body)))
         }
         Rule::pass_stmt => Ok(LingoExpr::Pass),
+        Rule::return_stmt => {
+            let value = pair.into_inner().find(|p| p.as_rule() == Rule::expr)
+                .map(|p| parse_lingo_rule_runtime(p, pratt))
+                .transpose()?.unwrap_or(LingoExpr::VoidLiteral);
+            Ok(LingoExpr::Return(Box::new(value)))
+        }
         Rule::handler_call | Rule::command_inline => {
             let mut inner = pair.into_inner();
             let handler_name_pair = inner.next().ok_or_else(|| ScriptError::new("Expected handler name".to_string()))?;
@@ -2579,6 +2588,7 @@ pub async fn eval_lingo_expr_ast_runtime(expr: &LingoExpr) -> Result<DatumRef, S
             // forward to — treat as a successful no-op.
             Ok(DatumRef::Void)
         }
+        LingoExpr::Return(value) => Box::pin(eval_lingo_expr_ast_runtime(value)).await,
     }
 }
 
@@ -2678,14 +2688,41 @@ pub async fn eval_lingo_command(expr: String) -> Result<DatumRef, ScriptError> {
         .collect();
     if lines.len() <= 1 {
         let ast = parse_lingo_expr_ast_runtime(Rule::command_eval_expr, expr)?;
-        return eval_lingo_expr_ast_runtime(&ast).await;
+        let (value, _) = eval_lingo_command_ast(&ast).await?;
+        return Ok(value);
     }
     let mut last = DatumRef::Void;
     for line in lines {
         let ast = parse_lingo_expr_ast_runtime(Rule::command_eval_expr, line.to_string())?;
-        last = eval_lingo_expr_ast_runtime(&ast).await?;
+        let (value, returned) = eval_lingo_command_ast(&ast).await?;
+        last = value;
+        if returned {
+            break;
+        }
     }
     Ok(last)
+}
+
+/// Carry return control flow through inline conditionals. A return only
+/// terminates this text-evaluation context; `do`'s calling handler continues.
+async fn eval_lingo_command_ast(ast: &LingoExpr) -> Result<(DatumRef, bool), ScriptError> {
+    match ast {
+        LingoExpr::Return(value) => {
+            let result = eval_lingo_expr_ast_runtime(value).await?;
+            reserve_player_mut(|player| { player.last_handler_result = result.clone(); });
+            Ok((result, true))
+        }
+        LingoExpr::IfThen(cond, body) => {
+            let value = eval_lingo_expr_ast_runtime(cond).await?;
+            let cond_true = reserve_player_mut(|player| player.get_datum(&value).bool_value())?;
+            if cond_true {
+                Box::pin(eval_lingo_command_ast(body)).await
+            } else {
+                Ok((DatumRef::Void, false))
+            }
+        }
+        _ => Ok((eval_lingo_expr_ast_runtime(ast).await?, false)),
+    }
 }
 
 // Helper functions for testing config parsing without requiring player instance
