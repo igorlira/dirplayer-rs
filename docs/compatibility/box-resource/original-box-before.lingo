@@ -1,0 +1,30 @@
+global pProbeWorld, pProbeBox, pProbeModel, pProbeFile
+set the traceLogFile to the applicationPath & 'box-before-direct.log'
+put 'BOXPROBE BEFORE START'
+pProbeWorld = new(#shockwave3d)
+put ['World', pProbeWorld.type]
+pProbeBox = pProbeWorld.newModelResource('__ProbeBox', #box, #front)
+pProbeBox.height = 30
+pProbeBox.width = 50
+pProbeBox.length = 70
+put ['Default vertex counts', pProbeBox.lengthVertices, pProbeBox.widthVertices, pProbeBox.heightVertices]
+pProbeBox.front=0
+pProbeBox.back=0
+pProbeBox.bottom=0
+pProbeBox.left=0
+pProbeBox.right=0
+pProbeModel = pProbeWorld.newModel('__ProbeModel', pProbeBox)
+pProbeModel.addModifier(#meshDeform)
+put ['Default top vertices', pProbeModel.meshDeform.mesh[1].vertexList]
+pProbeBox.lengthVertices=3
+pProbeBox.heightVertices=4
+put ['Changed top vertices', pProbeModel.meshDeform.mesh[1].vertexList]
+put ['UV',pProbeModel.meshDeform.mesh[1].textureLayer[1].textureCoordinateList]
+pProbeFile = new(xtra('fileIO'))
+pProbeFile.createFile(the applicationPath & 'box-before-fileio.txt')
+pProbeFile.openFile(the applicationPath & 'box-before-fileio.txt',2)
+pProbeFile.writeString(string(pProbeModel.meshDeform.mesh[1].vertexList))
+pProbeFile.closeFile()
+put 'BOXPROBE BEFORE END'
+set the traceLogFile to EMPTY
+quit

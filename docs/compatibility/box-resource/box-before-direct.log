@@ -1,0 +1,11 @@
+-- "BOXPROBE BEFORE START"
+== pProbeWorld = (member 22 of castLib 1)
+-- ["World", #shockwave3d]
+== pProbeBox = box("__ProbeBox")
+-- ["Default vertex counts", 2, 2, 2]
+== pProbeModel = model("__ProbeModel")
+-- ["Default top vertices", [vector( 25.0000, 15.0000, -35.0000 ), vector( -25.0000, 15.0000, -35.0000 ), vector( 25.0000, 15.0000, 35.0000 ), vector( -25.0000, 15.0000, 35.0000 )]]
+-- ["Changed top vertices", [vector( 25.0000, 15.0000, -35.0000 ), vector( -25.0000, 15.0000, -35.0000 ), vector( 25.0000, 15.0000, 35.0000 ), vector( -25.0000, 15.0000, 35.0000 )]]
+-- ["UV", [[0.0001, 0.0001], [0.9999, 0.0001], [0.0001, 0.9999], [0.9999, 0.9999]]]
+== pProbeFile = <Xtra child "fileio" 1 911a54>
+-- "BOXPROBE BEFORE END"

@@ -12,6 +12,7 @@ pub mod bitstream;
 pub mod clod_types;
 pub mod clod_decoder;
 pub mod primitives;
+pub mod runtime_box;
 pub mod parser;
 pub mod raycast;
 pub mod skeleton;
