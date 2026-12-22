@@ -3,7 +3,7 @@
 use super::property_value_tests::flash_sprite;
 use super::*;
 use crate::player::{
-    DirPlayer, PLAYER_OPT,
+    DirPlayer,
     allocator::ScriptInstanceAllocatorTrait,
     cast_lib::CastMemberRef,
     handlers::types::TypeUtils,
@@ -50,10 +50,7 @@ extern "C" {
 fn setup() {
     init_symbol_table();
     install_fixture();
-    let (tx, _) = async_std::channel::unbounded();
-    unsafe {
-        PLAYER_OPT = Some(DirPlayer::new(tx));
-    }
+    crate::install_browser_test_player();
 }
 
 fn object(player: &mut DirPlayer, path: &str) -> DatumRef {
@@ -226,5 +223,20 @@ fn runtime_attached_behavior_takes_priority_on_reads_and_writes() {
             sprite_get_prop(p, 1, score).unwrap().int_value().unwrap(),
             99
         )
+    });
+}
+
+#[wasm_bindgen_test]
+fn replacing_browser_fixture_discards_cached_refs_before_the_next_movie() {
+    setup();
+    reserve_player_mut(|p| {
+        let cached = p.alloc_datum(Datum::String("previous movie".into()));
+        p.last_sprite_prop_ref = Some(cached);
+    });
+    setup();
+    reserve_player_mut(|p| {
+        assert!(p.last_sprite_prop_ref.is_none());
+        let value = p.alloc_datum(Datum::String("new movie".into()));
+        assert_eq!(p.get_datum(&value).string_value().unwrap(), "new movie");
     });
 }
